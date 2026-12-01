@@ -86,6 +86,7 @@ TokenSonar/
 │   └── make-dmg-background.py
 ├── ui/                      # 前端（Vite + React + TypeScript）
 │   ├── index.html           # 入口页面，挂载 #root
+│   ├── public/logos/        # 厂商官方 logo（卡片 / 列表 / 表单 / 详情图标，加载失败回退字母）
 │   ├── dist/                # 构建产物（gitignore，Tauri 打包时加载）
 │   └── src/
 │       ├── main.tsx         # 入口：挂载 StoreProvider / UiProvider
@@ -112,6 +113,7 @@ TokenSonar/
 │           ├── Dashboard.tsx # 总览
 │           ├── Providers.tsx # 厂商列表
 │           ├── Pricing.tsx   # 价格速查
+│           ├── SpeedTest.tsx # 大模型测速（TTFT / 吞吐）
 │           ├── Detail.tsx    # 单家详情 + 本地台账
 │           └── Settings.tsx  # 设置
 └── src-tauri/               # Rust 后端
@@ -131,6 +133,7 @@ TokenSonar/
         ├── login.rs         # 外置登录窗口：站点授权后取回凭证
         ├── sync.rs          # Git 仓库同步：导出 JSON → 提交 → 推送
         ├── auto_update.rs   # 应用更新：并行探测 R2 / GitHub 更新源
+        ├── speedtest.rs     # 大模型测速：流式 SSE 读取 TTFT / 吞吐
         └── providers/
             ├── mod.rs        # 分发：fetch_snapshot / probe
             ├── deepseek.rs   # DeepSeek 适配器
@@ -236,7 +239,7 @@ TokenSonar/
 | `components/charts.tsx` | 面积折线图（悬停十字线 + 提示）、迷你 sparkline |
 | `components/ui.tsx` | `useUi()` 提供 Modal / Confirm / Toast 与全局悬浮提示 |
 | `App.tsx` | 路由、顶栏/侧边栏、主题、自动刷新定时器 |
-| `views/*.tsx` | 每个视图导出组件（Dashboard / Providers / Pricing / Detail / Settings） |
+| `views/*.tsx` | 每个视图导出组件（Dashboard / Providers / Pricing / SpeedTest / Detail / Settings） |
 
 **渲染时序**：`App.tsx` 按当前视图条件渲染对应组件，图表容器宽度由 `ResizeObserver` 实时跟踪。
 

@@ -91,6 +91,20 @@ pub fn supports_chat(kind: ProviderKind) -> bool {
     )
 }
 
+/// 该渠道的对话补全接口地址（测速等通用场景复用）。
+pub fn chat_url(cfg: &ProviderConfig) -> Result<String, String> {
+    match cfg.kind {
+        ProviderKind::DeepSeek => Ok(deepseek::chat_url(cfg)),
+        ProviderKind::NewApi => Ok(newapi::chat_url(cfg)),
+        ProviderKind::Glm => Ok(glm::chat_url(cfg)),
+        ProviderKind::Kimi => Ok(kimi::chat_url(cfg)),
+        other => Err(format!(
+            "{} 暂不支持测速（当前支持 OpenAI 兼容渠道：DeepSeek / GLM / Kimi / New API）",
+            other.default_name()
+        )),
+    }
+}
+
 /// 用该渠道的模型跑一次对话，返回模型输出的文本。
 pub async fn chat(
     cfg: &ProviderConfig,

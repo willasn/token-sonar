@@ -1,5 +1,7 @@
 /* TokenSonar · 图标集（内联 SVG，统一 24 视框，使用 currentColor 描边） */
 
+import { useState } from "react";
+
 const PATHS: Record<string, string> = {
   dashboard: '<path d="M3 13h4l3 5 4-11 3 6h4"/><path d="M3 19h18"/>',
   grid:
@@ -66,6 +68,30 @@ export function Icon({ name, className }: { name: string; className?: string }) 
       className={className}
       dangerouslySetInnerHTML={{ __html: d }}
     />
+  );
+}
+
+/** 厂商图标：优先官方 logo，加载失败或自定义字母时回退字母色块 */
+export function KindLogo({
+  className,
+  logo,
+  letter,
+  accent,
+}: {
+  className: string;
+  logo?: string;
+  letter: string;
+  accent: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const showLogo = !!logo && !failed;
+  return (
+    <span
+      className={className + (showLogo ? " has-logo" : "")}
+      style={showLogo ? undefined : { background: accent }}
+    >
+      {showLogo ? <img src={logo} alt="" draggable={false} onError={() => setFailed(true)} /> : letter}
+    </span>
   );
 }
 

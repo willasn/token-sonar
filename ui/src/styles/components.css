@@ -434,6 +434,19 @@
   flex: 0 0 auto;
 }
 
+/* 厂商 logo 模式：白底图块 + 居中图片（pcard-icon / prow-icon / kind-icon / detail-icon 共用）
+ * span 前缀提升优先级，确保覆盖 views.css 里图块的 accent 底色 */
+span.has-logo {
+  background: #fff;
+}
+
+span.has-logo img {
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+  display: block;
+}
+
 .kind-text {
   display: flex;
   flex-direction: column;
@@ -488,6 +501,74 @@
 
 .kind-pick.is-secondary .kind-text i {
   font-size: 11px;
+}
+
+/* ---------------------- 添加渠道：左右分栏布局 ------------------------ */
+
+/* 弹层主体改成左右两栏，滚动交给两栏各自处理 */
+.modal-body.is-split {
+  padding: 0;
+  overflow: hidden;
+}
+
+.picker-layout {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* 左栏：渠道类型，固定宽度，列表可单独滚动 */
+.picker-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--sp-4) var(--sp-3) var(--sp-4) var(--sp-5);
+  border-right: 1px solid var(--border);
+  background: var(--panel-2);
+}
+
+.picker-side-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-3);
+}
+
+.kind-pick.picker-side-list {
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.picker-side .kind-card {
+  padding: var(--sp-2) var(--sp-3);
+  gap: var(--sp-2);
+}
+
+.picker-side .kind-icon {
+  width: 28px;
+  height: 28px;
+}
+
+.picker-side .kind-text b {
+  font-size: 12.5px;
+}
+
+.picker-side .kind-text i {
+  font-size: 11px;
+}
+
+/* 右栏：上部接入方式 + 主体接入内容，自身可滚动 */
+.picker-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-4) var(--sp-5);
 }
 
 /* ------------------------------ 表格 ---------------------------------- */
@@ -644,7 +725,7 @@ table.data .key-cell {
 }
 
 .modal.is-wide {
-  width: min(760px, calc(100vw - 64px));
+  width: min(940px, calc(100vw - 64px));
 }
 
 @keyframes modal-in {

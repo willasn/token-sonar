@@ -155,17 +155,17 @@ const DEMO_PROVIDERS: ProviderConfig[] = [
     enabled: true,
     baseUrl: "https://api.xiaomimimo.com",
     authType: "token",
-    accessMode: "login",
-    token: "",
+    accessMode: "api",
+    token: "sk-demo-mimo",
     username: "",
     password: "",
-    sessionToken: "mock_cookie=demo",
+    sessionToken: "",
     icon: "MI",
     accent: "#ff6900",
     currency: "CNY",
     quotaPerUnit: 500000,
     displayInCurrency: true,
-    notes: "登录授权：读余额、逐日逐模型用量、月度账单与 Token Plan 额度（演示数据）",
+    notes: "API Key：官方账务 OpenAPI 读余额、日用量与日账单（演示数据）",
     createdAt: "2026-09-20 10:00:00",
     updatedAt: "2026-09-20 10:00:00",
   },
@@ -548,7 +548,7 @@ function genSnapshot(p: ProviderConfig): UsageSnapshot {
   const isPpio = p.kind === "ppio";
   const hasUsage =
     (isDs && p.accessMode === "login" && !!p.sessionToken) ||
-    (isMimo && p.accessMode === "login" && !!p.sessionToken) ||
+    (isMimo && !!p.token) ||
     p.kind === "newapi" ||
     isPpio ||
     !!kindInfo(p.kind).independentUsageSources;
@@ -598,7 +598,7 @@ function genSnapshot(p: ProviderConfig): UsageSnapshot {
     fetchedAt: nowStamp(),
     ok: true,
     error: null,
-    account: isDs || isKimi || isSf ? null : isMimo ? "demo@mimo.example.com" : isVe ? "2100000001" : isGlm ? "demo@bigmodel.cn" : "demo",
+    account: isDs || isKimi || isSf || isMimo ? null : isVe ? "2100000001" : isGlm ? "demo@bigmodel.cn" : "demo",
     balance: isKimi ? 88.6 : isSf ? 66.8 : isPpio ? 50 : isDs ? 128.42 : isMimo ? 286.5 : isVe ? 986.42 : isGlm ? 42.5 : 36.75,
     balanceRaw: p.kind === "newapi" ? 18375000 : null,
     granted: isDs ? 50 : null,
@@ -615,9 +615,7 @@ function genSnapshot(p: ProviderConfig): UsageSnapshot {
     } : null,
     days: days,
     models: models,
-    quotas: isMimo
-      ? [{ label: "Token Plan · 套餐额度（演示）", used: 1_200_000_000, quota: 4_100_000_000, percent: 29, resetAt: "2026-11-20T00:00:00+08:00" }]
-      : [],
+    quotas: [],
     logs: [],
     metrics: [],
     apiKeys: [],
@@ -692,15 +690,14 @@ function genSnapshot(p: ProviderConfig): UsageSnapshot {
     ];
   } else if (isMimo) {
     snap.metrics = [
-      { label: "余额（CNY）", value: "286.50", hint: "演示数据；按量付费账户余额" },
-      { label: "充值余额", value: "200.00", hint: null },
-      { label: "赠送余额", value: "86.50", hint: null },
-      { label: "Token Plan 套餐", value: "Lite（演示）", hint: "订阅套餐与按量付费余额不互通" },
-      { label: "套餐到期时间", value: "2026-11-20 00:00:00", hint: null },
-      { label: "平台累计消费（CNY）", value: "128.40", hint: "演示数据；控制台账单明细累计值" },
-      { label: "平台累计 Token", value: "18600000", hint: "含缓存输入、批量推理与 ASR（演示）" },
-      { label: "本月消费（CNY）", value: costTotal.toFixed(2), hint: "演示数据；当月已出账账单" },
+      { label: "总可用余额（CNY）", value: "286.50", hint: "现金 + 赠金 + 可用授信（官方 /platform/balance）" },
+      { label: "现金余额", value: "200.00", hint: null },
+      { label: "赠金余额", value: "86.50", hint: null },
+      { label: "冻结金额", value: "0.00", hint: null },
+      { label: "余额可用状态", value: "可用", hint: null },
+      { label: "本月消费（CNY）", value: costTotal.toFixed(2), hint: "演示数据；按日用量折后口径" },
       { label: "本月 Token", value: String(tokensTotal), hint: String(reqTotal) + " 次请求（演示）" },
+      { label: "本月账单（CNY）", value: (costTotal * 0.9).toFixed(2), hint: "原价 " + costTotal.toFixed(2) + " · 折扣减免 10% · 赠金抵扣 0.00" },
     ];
   } else if (isDs) {
     snap.account = p.username || "demo@deepseek.com";
@@ -966,9 +963,6 @@ export async function mockInvoke(cmd: string, args: Record<string, any>): Promis
     case "start_deepseek_login":
       await delay(900);
       return "mock-platform-token-" + Date.now().toString(16);
-    case "start_mimo_login":
-      await delay(900);
-      return "mock_cookie=token-" + Date.now().toString(16);
     case "deepseek_login_token":
       return null;
     case "refresh_provider": {
@@ -1014,6 +1008,43 @@ export async function mockInvoke(cmd: string, args: Record<string, any>): Promis
       saveDemo(db);
       return null;
     }
+    /* ---------------------------- 大模型测速 ---------------------------- */
+    case "list_provider_models": {
+      await delay(350);
+      const p = db.providers.find((x) => x.id === args.providerId);
+      if (!p) throw new Error("未找到该账号");
+      const DEMO_MODELS: Record<string, string[]> = {
+        deepseek: ["deepseek-chat", "deepseek-reasoner"],
+        newapi: ["gpt-4o-mini", "claude-3-5-sonnet"],
+        glm: ["glm-4-flash", "glm-4-plus"],
+        kimi: ["moonshot-v1-8k", "kimi-k2-0905-preview"],
+      };
+      return DEMO_MODELS[p.kind] || [];
+    }
+    case "speed_test": {
+      // 演示模式：模拟流式耗时，不发起真实请求
+      const ttftMs = Math.round(280 + Math.random() * 900);
+      const totalMs = ttftMs + Math.round(700 + Math.random() * 1600);
+      const outputTokens = Math.round(90 + Math.random() * 220);
+      const generationMs = totalMs - ttftMs;
+      await delay(totalMs);
+      return {
+        model: args.model,
+        endpoint: args.baseUrl || "演示模式（未发起真实请求）",
+        streamed: true,
+        ttftMs,
+        totalMs,
+        generationMs,
+        outputTokens,
+        inputTokens: 38,
+        tokensPerSec: Math.round((outputTokens / (generationMs / 1000)) * 10) / 10,
+        chars: outputTokens * 2,
+        estimatedTokens: false,
+        preview:
+          "（演示数据）这是一段模拟的模型输出，用于预览测速结果。真实测速会展示模型实际返回的前若干字内容。",
+      };
+    }
+
     case "get_settings":
       return db.settings || DEFAULT_SETTINGS;
     case "save_settings":

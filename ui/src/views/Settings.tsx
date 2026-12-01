@@ -26,6 +26,9 @@ import type {
 
 /* ------------------------------ 纯工具函数 ------------------------------ */
 
+/** 对外展示的反馈邮箱（产品公开联系方式，非账号凭证） */
+const FEEDBACK_EMAIL = "zely@panpan.com";
+
 function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
@@ -571,6 +574,12 @@ export function Settings() {
 
         <SettingRow label={tr("settings.dataNote")} desc={tr("settings.dataNoteDesc")}>
           <span className="chip chip-teal">{tr("settings.localStore")}</span>
+        </SettingRow>
+
+        <SettingRow label={tr("settings.contact")} desc={tr("settings.contactDesc")}>
+          <a className="chip chip-accent" href={`mailto:${FEEDBACK_EMAIL}`}>
+            {FEEDBACK_EMAIL}
+          </a>
         </SettingRow>
 
         {!isTauri() ? (

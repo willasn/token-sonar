@@ -12,7 +12,7 @@ import { useStore } from "../state/store";
 import { useShell } from "../App";
 import { useUi } from "../components/ui";
 import { Sparkline } from "../components/charts";
-import { Icon } from "../lib/icons";
+import { Icon, KindLogo } from "../lib/icons";
 import { fmt } from "../lib/format";
 import { t } from "../lib/i18n";
 import { openExternal } from "../lib/api";
@@ -309,7 +309,7 @@ function Card(props: ItemProps) {
         <span className="pcard-grip" title={t("providers.dragHint")}>
           <Icon name="grip" />
         </span>
-        <div className="pcard-icon">{iconText}</div>
+        <KindLogo className="pcard-icon" logo={p.icon ? undefined : info.logo} letter={iconText} accent={accent} />
         <div className="pcard-title">
           <div className="name">
             {p.name}
@@ -399,7 +399,7 @@ function Row(props: ItemProps) {
       <span className="prow-grip" title={t("providers.dragHint")}>
         <Icon name="grip" />
       </span>
-      <div className="prow-icon">{iconText}</div>
+      <KindLogo className="prow-icon" logo={p.icon ? undefined : info.logo} letter={iconText} accent={accent} />
       <div className="prow-main">
         <div className="prow-top">
           <span className="name">{p.name}</span>

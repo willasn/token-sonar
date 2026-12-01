@@ -30,7 +30,7 @@ pub enum ProviderKind {
     Bailian,
     #[serde(rename = "hunyuan")]
     Hunyuan,
-    /// 小米 MiMo 开放平台（网页登录读取余额、用量与 Token Plan 额度）
+    /// 小米 MiMo 开放平台（API Key 走官方账务 OpenAPI 读余额、日用量与日账单）
     #[serde(rename = "mimo")]
     Mimo,
     /// MiniMax 开放平台（API Key 读取按量余额或 Token Plan / Coding Plan 额度）

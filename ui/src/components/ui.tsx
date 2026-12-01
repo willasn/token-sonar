@@ -27,6 +27,8 @@ export interface ModalOptions {
   title: string;
   subtitle?: string;
   body: ReactNode;
+  /** 追加到 .modal-body 上的 class（供分栏等自定义布局使用） */
+  bodyClass?: string;
   wide?: boolean;
   footNote?: ReactNode;
   buttons?: ModalButton[];
@@ -160,7 +162,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
                   <Icon name="close" />
                 </button>
               </div>
-              <div className="modal-body">{modal.body}</div>
+              <div className={"modal-body" + (modal.bodyClass ? " " + modal.bodyClass : "")}>{modal.body}</div>
               <div className="modal-foot">
                 {modal.footNote}
                 <div className="spacer" />

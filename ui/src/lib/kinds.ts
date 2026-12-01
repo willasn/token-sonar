@@ -18,6 +18,8 @@ export interface KindInfo {
   /** i18n key：类型说明 */
   desc: string;
   icon: string;
+  /** 厂商官方 logo（ui/public/logos/ 下本地资源）；加载失败时回退字母图标 */
+  logo?: string;
   accent: string;
   chip: string;
   /** 列表卡片用的类型标签 i18n key */
@@ -37,9 +39,11 @@ export interface KindInfo {
   /** 登录模式的凭证字段（仅 DeepSeek 有） */
   login?: KindField;
   /** 登录模式点击「登录获取」时调用的后端命令（表驱动，避免按类型写分支） */
-  loginCommand?: "start_deepseek_login" | "start_mimo_login";
+  loginCommand?: "start_deepseek_login";
   /** 登录失败提示里的平台名（i18n key） */
   loginTarget?: string;
+  /** 支持 OpenAI 兼容对话调用（测速可选该渠道） */
+  chat?: boolean;
   /** 中转站额度是站点积分，需要货币 / 换算比设置 */
   currencyFields?: boolean;
   /** 该渠道用 Access Key ID + Secret Key 双字段签名鉴权 */
@@ -70,6 +74,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     name: "kind.hunyuan.name",
     desc: "kind.hunyuan.desc",
     icon: "HY",
+    logo: "/logos/hunyuan.svg",
     accent: "#0052d9",
     chip: "chip-accent",
     kindLabel: "providers.kindHunyuan",
@@ -87,6 +92,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     name: "kind.bailian.name",
     desc: "kind.bailian.desc",
     icon: "ALI",
+    logo: "/logos/bailian.png",
     accent: "#ff6a00",
     chip: "chip-accent",
     kindLabel: "providers.kindBailian",
@@ -108,6 +114,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     name: "kind.deepseek.name",
     desc: "kind.deepseek.desc",
     icon: "DS",
+    logo: "/logos/deepseek.png",
     accent: "#4d6bfe",
     chip: "chip-accent",
     kindLabel: "providers.kindDeepseek",
@@ -116,6 +123,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     console: "https://platform.deepseek.com/usage",
     url: { label: "form.apiUrl", hint: "form.apiUrlHint", placeholder: "https://api.deepseek.com" },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "form.apiKeyHint" },
+    chat: true,
     login: {
       label: "form.platformToken",
       placeholder: "form.loginPlaceholder",
@@ -128,6 +136,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     name: "kind.newapi.name",
     desc: "kind.newapi.desc",
     icon: "NA",
+    logo: "/logos/newapi.png",
     accent: "#00d3a7",
     chip: "chip-teal",
     kindLabel: "providers.kindNewapi",
@@ -142,11 +151,13 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     },
     currencyFields: true,
     credentialType: "system",
+    chat: true,
   },
   glm: {
     name: "kind.glm.name",
     desc: "kind.glm.desc",
     icon: "GLM",
+    logo: "/logos/glm.png",
     accent: "#3859ff",
     chip: "chip-accent",
     kindLabel: "providers.kindGlm",
@@ -155,11 +166,13 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     console: "https://open.bigmodel.cn/console/overview",
     url: { label: "form.apiUrl", hint: "form.glmUrlHint", placeholder: "https://open.bigmodel.cn" },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "form.glmApiKeyHint" },
+    chat: true,
   },
   kimi: {
     name: "kind.kimi.name",
     desc: "kind.kimi.desc",
     icon: "K",
+    logo: "/logos/kimi.png",
     accent: "#151515",
     chip: "chip-accent",
     kindLabel: "providers.kindKimi",
@@ -169,11 +182,13 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     balanceOnly: true,
     url: { label: "form.apiUrl", hint: "form.kimiUrlHint", placeholder: "https://api.moonshot.cn" },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "form.kimiApiKeyHint" },
+    chat: true,
   },
   volcengine: {
     name: "kind.volcengine.name",
     desc: "kind.volcengine.desc",
     icon: "VE",
+    logo: "/logos/volcengine.png",
     accent: "#1664ff",
     chip: "chip-accent",
     kindLabel: "providers.kindVolcengine",
@@ -194,6 +209,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     name: "kind.mimo.name",
     desc: "kind.mimo.desc",
     icon: "MI",
+    logo: "/logos/mimo.png",
     accent: "#ff6900",
     chip: "chip-accent",
     kindLabel: "providers.kindMimo",
@@ -202,18 +218,12 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     console: "https://platform.xiaomimimo.com/#/console/balance",
     url: { label: "form.apiUrl", hint: "form.mimoUrlHint", placeholder: "https://api.xiaomimimo.com" },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "form.mimoApiHint" },
-    login: {
-      label: "form.mimoCookie",
-      placeholder: "form.mimoCookiePlaceholder",
-      hint: "form.mimoCookieHint",
-    },
-    loginCommand: "start_mimo_login",
-    loginTarget: "form.mimoPlatform",
   },
   minimax: {
     name: "kind.minimax.name",
     desc: "kind.minimax.desc",
     icon: "MM",
+    logo: "/logos/minimax.png",
     accent: "#e8542f",
     chip: "chip-accent",
     kindLabel: "providers.kindMinimax",
@@ -230,6 +240,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     name: "kind.siliconflow.name",
     desc: "kind.siliconflow.desc",
     icon: "SF",
+    logo: "/logos/siliconflow.png",
     accent: "#6e29f6",
     chip: "chip-accent",
     kindLabel: "providers.kindSiliconflow",
@@ -244,6 +255,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     name: "kind.stepfun.name",
     desc: "kind.stepfun.desc",
     icon: "ST",
+    logo: "/logos/stepfun.svg",
     accent: "#0ea5e9",
     chip: "chip-accent",
     kindLabel: "providers.kindStepfun",
@@ -259,6 +271,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     name: "kind.pangu.name",
     desc: "kind.pangu.desc",
     icon: "PG",
+    logo: "/logos/pangu.png",
     accent: "#c7000b",
     chip: "chip-accent",
     kindLabel: "providers.kindPangu",
@@ -275,6 +288,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     name: "kind.ppio.name",
     desc: "kind.ppio.desc",
     icon: "PP",
+    logo: "/logos/ppio.png",
     accent: "#2563eb",
     chip: "chip-accent",
     kindLabel: "providers.kindPpio",
@@ -289,6 +303,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     name: "kind.openai.name",
     desc: "kind.openai.desc",
     icon: "OA",
+    logo: "/logos/openai.png",
     accent: "#10a37f",
     chip: "chip-teal",
     kindLabel: "providers.kindOpenai",
@@ -305,6 +320,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     name: "kind.anthropic.name",
     desc: "kind.anthropic.desc",
     icon: "AN",
+    logo: "/logos/anthropic.svg",
     accent: "#d97757",
     chip: "chip-teal",
     kindLabel: "providers.kindAnthropic",
@@ -321,6 +337,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     name: "kind.gemini.name",
     desc: "kind.gemini.desc",
     icon: "GM",
+    logo: "/logos/gemini.svg",
     accent: "#4285f4",
     chip: "chip-teal",
     kindLabel: "providers.kindGemini",
@@ -341,6 +358,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     name: "kind.xai.name",
     desc: "kind.xai.desc",
     icon: "xAI",
+    logo: "/logos/xai.svg",
     accent: "#333333",
     chip: "chip-teal",
     kindLabel: "providers.kindXai",
@@ -424,7 +442,7 @@ export const MODES_BY_KIND: Record<ProviderKind, AccessModeKey[]> = {
   kimi: ["api"],
   bailian: ["api"],
   hunyuan: ["api"],
-  mimo: ["login"],
+  mimo: ["api"],
   minimax: ["api"],
   siliconflow: ["api"],
   stepfun: ["api"],
@@ -471,7 +489,7 @@ export const MODE_INFO: Record<string, Partial<Record<AccessModeKey, ModeInfo>>>
     },
   },
   mimo: {
-    login: { label: "mode.login.label", desc: "mode.mimo.login.desc", gets: "mode.mimo.login.gets" },
+    api: { label: "mode.api.label", desc: "mode.mimo.api.desc", gets: "mode.mimo.api.gets" },
   },
   minimax: {
     api: { label: "mode.api.label", desc: "mode.minimax.api.desc", gets: "mode.minimax.api.gets" },

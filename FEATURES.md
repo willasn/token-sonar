@@ -21,6 +21,7 @@
 | **Dashboard 总览** | 侧边栏「总览」 | 所有账号的聚合统计 + 趋势 + 分布 + 排行 | 已实现 |
 | **厂商列表** | 侧边栏「厂商」 | CC Switch 风格卡片列表，点击进入详情 | 已实现 |
 | **厂商详情** | 列表卡片 / 侧边栏账号名 | 单家完整用量明细 | 已实现 |
+| **大模型测速** | 侧边栏「测速」 | 首 Token 延迟（TTFT）与生成吞吐，支持厂商预设与自定义接口 | 已实现 |
 | **设置** | 侧边栏「设置」 | 主题、货币、自动刷新、数据目录 | 已实现 |
 | **添加 / 编辑账号弹窗** | 顶栏「添加账号」 / 卡片编辑按钮 | 类型选择 + 凭证表单 + 连通性测试 | 已实现 |
 
@@ -106,7 +107,7 @@
 | **腾讯混元 / TokenHub** | `api` | 腾讯云 SecretId + SecretKey（AK/SK，非模型 API Key） | 默认 `https://tokenhub.tencentcloudapi.com`，固定广州官方管控面 | 腾讯云整体余额（非混元专属）、今日 / 本月 TokenHub 账户与模型 Token（含其他模型，非按量账单费用）；仅可见企业版 `enterprise` credits / `enterprise-auto` tokens。个人 Coding Plan、通用 / Hy Token Plan 额度当前公开接口不可读取 |
 | **阿里云百炼** | `api`，按套餐配置 | BSS / Token Plan 团队：阿里云 AK/SK；个人 / Coding：明确绑定官方 CLI 控制台 Profile | 固定中国站 BSS 或北京 ModelStudio 管控面 | BSS 账户余额及已出账费用 / Token；团队当前订阅席位与共享包 Credits（非货币 / Token）；Coding 三周期调用次数；个人独立 Harness 权益，个人月 Credits 未知 |
 | **火山方舟** | `api` | Access Key ID + Secret Access Key（AK/SK） | 默认 `https://ark.cn-beijing.volcengineapi.com`，可改（只用于推导签名地域） | 管控面 OpenAPI（AK/SK 签名）：费用中心余额（可用 / 现金 / 冻结 / 欠费 / 信控额度）、Coding Plan 与 Agent Plan 套餐档位与有效期、套餐用量限额（Agent Plan 的 AFP 窗口 / Coding Plan 的 5 小时、周、月使用率）、已开通模型、Coding Plan 可用模型（不提供逐日用量） |
-| **小米 MiMo** | `login` | 平台登录 Cookie（登录窗口由 Rust 读取 `platform.xiaomimimo.com` 的 Cookie） | 固定控制台 `https://platform.xiaomimimo.com`；API 基址 `https://api.xiaomimimo.com` 仅作展示 | 控制台内部接口：账户余额（充值 / 赠送 / 冻结 / 透支）、逐日逐模型费用 / Token / 请求数、月度账单、联网插件用量、个人 Token Plan 套餐与额度、API Keys。官方 API Key 只有 `/v1/models` 与推理接口，不提供余额 / 用量，故不设 `api` 接入方式 |
+| **小米 MiMo** | `api` | 开放平台 API Key（`sk-`，控制台「API Keys」创建） | 默认 `https://api.xiaomimimo.com`，可改 | 官方账务查询 OpenAPI（V2.2.0，2026-11-03 上线，Bearer 鉴权）：`/v1/platform/balance` 现金 / 赠金 / 冻结 / 授信余额与币种；`/v1/platform/usage/daily` 按日按模型 / 插件的折后消费、请求数、Token 明细；`/v1/platform/billing/daily` 按日账单（原价 / 折扣减免 / 赠金抵扣 / 实付）。日期为 UTC 自然日闭区间、跨度 ≤ 31 天、最早可查 2026-09-01；Token Plan 套餐余量、账号信息与 API Key 列表官方未开放接口 |
 | **MiniMax** | `api` | 开放平台 API Key（按量付费 Key 以 `sk-api-` 开头；订阅 Key 用于 Token Plan / Coding Plan，两套 Key 不通用） | 国内 `https://api.minimaxi.com`（默认，CNY）；海外 `https://api.minimax.io`（USD），仅支持这两个官方端点 | 按量付费：`/account/query_balance` 读可用余额、现金、代金券、授信、欠费；订阅：`/v1/token_plan/remains`（回退 `/v1/coding_plan/remains`、`{platform}/v1/api/openplatform/coding_plan/remains`）读各模型家族 5 小时 / 周窗口用量与重置时间。Key 类型按前缀自动识别，无需 GroupId / AK/SK / 登录；不提供逐日用量、账单明细与 API Key 列表 |
 | **硅基流动 SiliconFlow** | `api` | 开放平台 API Key | 国内 `https://api.siliconflow.cn`（默认，CNY）；国际 `https://api.siliconflow.com`（USD），可改 | 官方账户信息接口 `/v1/user/info`：总余额（`totalBalance`）、充值余额（`chargeBalance`）、赠送余额（`balance`）；不提供逐日用量、模型统计或 API Key 列表（无登录授权方式） |
 | **阶跃星辰 StepFun** | `api` | 开放平台 API Key | 国内 `https://api.stepfun.com`（默认，CNY）；国际 `https://api.stepfun.ai`（USD），可改 | 官方账户接口 `GET /v1/accounts`：可用余额（`balance`）、累计充值（`total_cash_balance`）、累计赠送（`total_voucher_balance`）、账户类型（`prepaid` / `postpaid`）；不提供逐日用量、模型统计或 API Key 列表（无登录授权方式） |
@@ -138,8 +139,8 @@ New API 已移除「登录授权」链路，历史登录型配置会被 `normali
   - 阿里云百炼 `api`：套餐下拉区分默认 BSS、Token Plan 团队 / 个人、Coding Plan；BSS 与团队使用 **阿里云 AccessKey ID + AccessKey Secret**，非百炼 API Key。BSS 固定中国站，只读权限最小集为 `bssapi:DescribeInstanceBill` 与 `bss:DescribeAcccount`，`Resource: "*"`（`Acccount` 为官方拼写）；团队固定北京 ModelStudio 管控面，权限为 `AliyunTokenPlanReadOnlyAccess`。个人 / Coding 可保存可选 API Key，但测试和刷新明确返回未接入，不发送推理请求。
   - 火山方舟 `api`：**Access Key ID + Secret Access Key** 两个字段，火山引擎控制台「API 访问密钥」创建；
     只保存本机，密钥需具备费用中心（billing）与方舟（ark）的只读权限（方舟管控面只认 AK/SK 签名，不支持方舟 API Key）
-  - 小米 MiMo `login`：**平台登录 Cookie**，「登录获取」打开小米账号登录窗口，后端自动读取并校验；
-    字段可手动粘贴 Cookie 兜底，Cookie 仅保存本机
+  - 小米 MiMo `api`：**API Key**（`sk-`），在控制台「API Keys」页面创建，仅保存本机；
+    官方账务查询 OpenAPI 读余额、日用量与日账单；「测试连接」调用一次 `/v1/platform/balance`
   - MiniMax `api`：**API Key**，填开放平台 Key 即可（无需 GroupId / AK/SK）；按量付费 Key 读钱包余额，
     Token Plan / Coding Plan 订阅 Key 读滚动窗口额度，类型按 `sk-api-` 前缀自动识别；
     国内 / 海外账号需分别添加，站点地址支持 `api.minimaxi.com` 与 `api.minimax.io` 两个官方域名（无登录授权方式）
@@ -156,7 +157,7 @@ New API 已移除「登录授权」链路，历史登录型配置会被 `normali
 - 已移除「用户名 + 密码」表单入口：登录常有人机验证，服务端直连接口过不去，DeepSeek 统一走弹窗登录
   （账号密码直连仅作为后端能力保留，UI 未暴露）；New API 只保留系统访问令牌，不再有网页登录授权
 
-### 6.3 外置登录窗口（DeepSeek / 小米 MiMo）
+### 6.3 外置登录窗口（仅 DeepSeek）
 
 平台登录可能出现短信验证码、滑块等人机验证，服务端接口无法完成，因此改为开一个真实窗口让用户自己登录：
 
@@ -183,14 +184,9 @@ Token 过期时错误提示会引导回到「登录获取」重新授权。
 > New API 中转站不再提供登录窗口：站点域名由用户填写、无法预先写进 capability，
 > 且用户级接口还要求 `New-Api-User` 头配合，链路脆弱。现在只保留系统访问令牌一种接入方式。
 
-**小米 MiMo（Cookie 通道）**：点「登录获取」打开窗口 `mimologin`，加载
-`https://platform.xiaomimimo.com/console/balance`（未登录会跳转 `account.xiaomi.com` SSO）。
-不注入脚本：后端每 400ms 调 `WebviewWindow::cookies_for_url("https://platform.xiaomimimo.com/")`
-读取 Cookie（含 HttpOnly），拼成 `Cookie` 头请求一次 `GET /api/v1/balance`，
-业务 `code == 0` 才采纳并回填 `sessionToken`。之后所有取数都走 `/api/v1/*`：
-`balance`、`usage`、`usage/detail/list`、`usage/plugin/list`、`usage/bill/monthly`、
-`tokenPlan/detail`、`tokenPlan/usage`、`apiKeys`、`userProfile`。
-登录失效（HTTP 401 / code 401）时统一提示重新「登录获取」。
+> 小米 MiMo 也不再提供登录窗口（Cookie 通道已随 `start_mimo_login` 一并移除）：
+> 官方 V2.2.0 起开放账务查询 OpenAPI，API Key 即可读取余额、日用量与日账单，
+> 不再依赖无文档、无 SLA 的控制台内部接口。
 
 ### 6.4 Keys
 - 详情页按 API Keys（大模型调用）、AKSK、系统访问令牌分类；每条凭证有名称，留空默认为「默认」（旧记录亦按默认展示）
@@ -479,6 +475,27 @@ Token 过期时错误提示会引导回到「登录获取」重新授权。
 | 平台差异 | Windows 安装后由安装器自动重启；macOS 由 Rust 侧在安装完成后重启应用 |
 | 演示模式 | 非 Tauri 环境（浏览器预览）不执行检查，按钮置灰并提示不支持 |
 | 发布流程 | 打 `v*` 标签触发 `.github/workflows/release.yml`，由 `tauri-action` 产出正式 Release 与 `latest.json`；`publish-r2` job 再把安装包与改写下载地址后的 `latest.json` 同步到 R2 的 `token-sonar/<version>/`，发版前需同步提升版本号 |
+
+---
+
+## 9.3 大模型测速
+
+对 OpenAI 兼容 / OpenAI Responses / Anthropic / Gemini 对话接口发起一次流式请求，测量**首 Token 延迟（TTFT）**与**生成吞吐（token/s）**。
+
+| 项目 | 说明 |
+| --- | --- |
+| 凭证来源 | 厂商预设（DeepSeek / GLM / Kimi / 硅基流动 / MiniMax / 百炼 / 火山方舟 / OpenAI / Anthropic / Gemini / xAI 等，选中后自动填入协议与完整端点）或自定义 / 中转站接口 + API Key + 模型 ID |
+| 接口协议 | 可选 **OpenAI 兼容 / OpenAI Responses / Anthropic / Gemini**：决定请求体格式、鉴权头（Bearer / `x-api-key` / `x-goog-api-key`）与流式解析；选择厂商预设时自动切换 |
+| 接口地址 | 选择厂商后**自动填入完整端点**，仍可手动修改（修改后厂商回到「自定义 / 中转站」）；**地址按原样使用，不自动补全路径**，校验必须以 `http://` 或 `https://` 开头，占位符随协议切换 |
+| 请求参数 | OpenAI 协议带 `stream: true` + `stream_options.include_usage`（返回 400/422 时自动去掉该参数重试一次）；Responses 协议用 `input` + `max_output_tokens`，解析 `response.output_text.delta` 与 `response.completed.usage`；Anthropic 带 `anthropic-version: 2023-06-01`；Gemini 用 `contents` + `generationConfig.maxOutputTokens` |
+| 提示词 | 默认提示词「请用大约 200 字介绍一下你自己，输出中文。」**预填进输入框**，可直接修改，切换语言时同步（用户改过则不覆盖） |
+| 最大输出 | 预设档位 **64 / 128 / 256 / 512 / 1024**，点击即可切换，默认 256 |
+| 指标 | TTFT（首个 delta 到达耗时）、总耗时、生成阶段耗时、输出 Token、输入 Token（接口返回 usage 时）、吞吐 = 输出 Token / 生成阶段耗时 |
+| Token 估算 | 未返回 usage 时按字符估算：CJK 字符 ≈ 1 token，其他字符每 4 个 ≈ 1 token，结果标记为估算值 |
+| 非流式兜底 | 服务端忽略 `stream` 返回整体 JSON 时按协议解析（Gemini 可能返回 JSON 数组，逐条合并）并在界面提示「非流式」 |
+| 历史记录 | 当前会话内保留最近 10 次结果（不落库），来源列显示所选厂商名或「自定义」 |
+
+实现：后端 `src-tauri/src/speedtest.rs`（流式读取 + SSE 解析）+ `commands::speed_test`；前端 `ui/src/views/SpeedTest.tsx`（厂商预设表 `VENDOR_PRESETS`），样式在 `ui/src/styles/views.css` 的 `.speed-*`。
 
 ---
 

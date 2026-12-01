@@ -25,7 +25,7 @@ import type {
   UsageSnapshot,
 } from "../types";
 
-export type ViewName = "dashboard" | "providers" | "pricing" | "detail" | "settings";
+export type ViewName = "dashboard" | "providers" | "pricing" | "speedtest" | "detail" | "settings";
 export type Metric = "cost" | "tokens" | "requests";
 
 interface StoreState {

@@ -1510,6 +1510,11 @@ pub async fn probe(cfg: &ProviderConfig, http: &Http) -> Result<String, String> 
 // 调用模型（价格智能获取等场景）
 // ---------------------------------------------------------------------------
 
+/// 对话补全接口地址（通用调用 / 测速共用）。
+pub fn chat_url(cfg: &ProviderConfig) -> String {
+    crate::http::join_url(&api_base(cfg), "/chat/completions")
+}
+
 /// 调一次 DeepSeek 官方（OpenAI 兼容）对话接口。
 pub async fn chat(
     cfg: &ProviderConfig,
@@ -1519,8 +1524,7 @@ pub async fn chat(
     user: &str,
 ) -> Result<String, String> {
     let key = api_token(cfg)?;
-    let url = crate::http::join_url(&api_base(cfg), "/chat/completions");
-    openai_chat(http, &url, &key, model, system, user).await
+    openai_chat(http, &chat_url(cfg), &key, model, system, user).await
 }
 
 /// 读取官方 `/models` 的可用模型列表。

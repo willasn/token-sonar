@@ -8,7 +8,7 @@
  * 数据全部经 store / api 层获取，组件内不做任何直接 DOM 操作。
  */
 import { useRef, useState, type ReactNode } from "react";
-import { Icon } from "../lib/icons";
+import { Icon, KindLogo } from "../lib/icons";
 import { useT } from "../lib/i18n";
 import { fmt } from "../lib/format";
 import { AreaChart } from "../components/charts";
@@ -515,9 +515,12 @@ export function Detail() {
             <Icon name="arrowLeft" />
             {t("common.back")}
           </button>
-          <div className="detail-icon" style={{ background: p.accent || info.accent || FALLBACK_ACCENT }}>
-            {p.icon || info.icon}
-          </div>
+          <KindLogo
+            className="detail-icon"
+            logo={p.icon ? undefined : info.logo}
+            letter={p.icon || info.icon}
+            accent={p.accent || info.accent || FALLBACK_ACCENT}
+          />
           <div className="detail-title">
             <h2>
               {p.name}

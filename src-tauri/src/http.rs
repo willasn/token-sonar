@@ -116,6 +116,51 @@ impl Http {
         Ok((json, set_cookie))
     }
 
+    /// 流式 POST：不读取响应体，交给调用方逐块消费（用于测速）。
+    /// 单独建客户端是因为普通请求的 25s 总超时对长输出不够。
+    pub async fn post_stream(
+        &self,
+        url: &str,
+        body: &Value,
+        bearer: Option<&str>,
+    ) -> Result<reqwest::Response, String> {
+        self.post_stream_with(url, body, bearer, &[]).await
+    }
+
+    /// 同上，额外支持自定义请求头（如 `x-api-key` / `x-goog-api-key`）。
+    pub async fn post_stream_with(
+        &self,
+        url: &str,
+        body: &Value,
+        bearer: Option<&str>,
+        extra_headers: &[(&str, &str)],
+    ) -> Result<reqwest::Response, String> {
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(180))
+            .connect_timeout(Duration::from_secs(8))
+            .build()
+            .map_err(|e| format!("初始化 HTTP 客户端失败: {e}"))?;
+        let mut req = client
+            .post(url)
+            .headers(Self::headers(bearer, None));
+        for (name, value) in extra_headers {
+            req = req.header(*name, *value);
+        }
+        let res = req
+            .json(body)
+            .send()
+            .await
+            .map_err(|e| format!("请求失败: {}", shorten(&e.to_string())))?;
+
+        if !res.status().is_success() {
+            let status = res.status();
+            let text = res.text().await.unwrap_or_default();
+            let snippet: String = text.chars().take(300).collect();
+            return Err(format!("HTTP {} - {}", status.as_u16(), snippet));
+        }
+        Ok(res)
+    }
+
     async fn parse(res: reqwest::Response) -> Result<Value, String> {
         let status = res.status();
         let text = res.text().await.map_err(|e| format!("读取响应失败: {e}"))?;

@@ -13,6 +13,7 @@ import { showUpdateModal } from "./components/UpdateModal";
 import { Dashboard } from "./views/Dashboard";
 import { Providers } from "./views/Providers";
 import { Pricing } from "./views/Pricing";
+import { SpeedTest } from "./views/SpeedTest";
 import { Detail } from "./views/Detail";
 import { Settings } from "./views/Settings";
 import { Onboarding } from "./components/Onboarding";
@@ -23,6 +24,7 @@ const VIEW_META: Record<ViewName, { title: string; sub: string; icon: string }> 
   dashboard: { title: "view.dashboard.title", sub: "view.dashboard.sub", icon: "dashboard" },
   providers: { title: "view.providers.title", sub: "view.providers.sub", icon: "grid" },
   pricing: { title: "view.pricing.title", sub: "view.pricing.sub", icon: "coins" },
+  speedtest: { title: "view.speedtest.title", sub: "view.speedtest.sub", icon: "zap" },
   detail: { title: "view.detail.title", sub: "view.detail.sub", icon: "grid" },
   settings: { title: "view.settings.title", sub: "view.settings.sub", icon: "settings" },
 };
@@ -149,6 +151,7 @@ export default function App() {
       { key: "dashboard" },
       { key: "providers", badge: rows.length },
       { key: "pricing" },
+      { key: "speedtest" },
       { key: "settings" },
     ],
     [rows.length]
@@ -305,6 +308,9 @@ export default function App() {
             </section>
             <section className={"view" + (view === "pricing" ? " is-active" : "")} id="view-pricing">
               {view === "pricing" && <Pricing />}
+            </section>
+            <section className={"view" + (view === "speedtest" ? " is-active" : "")} id="view-speedtest">
+              {view === "speedtest" && <SpeedTest />}
             </section>
             <section className={"view" + (view === "detail" ? " is-active" : "")} id="view-detail">
               {view === "detail" && <Detail />}

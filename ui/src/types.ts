@@ -141,6 +141,25 @@ export interface UsageSnapshot {
   supportsUsageApi: boolean;
 }
 
+/** 一次大模型测速的结果 */
+export interface SpeedTestResult {
+  model: string;
+  endpoint: string;
+  streamed: boolean;
+  /** 首 Token 延迟（毫秒） */
+  ttftMs: number;
+  totalMs: number;
+  generationMs: number;
+  outputTokens: number;
+  inputTokens?: number | null;
+  /** 生成吞吐（token/s） */
+  tokensPerSec: number;
+  chars: number;
+  /** Token 数是否为估算值（接口未返回 usage） */
+  estimatedTokens: boolean;
+  preview: string;
+}
+
 export interface LedgerEntry {
   id: string;
   providerId: string;

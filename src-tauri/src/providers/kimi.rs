@@ -116,7 +116,18 @@ pub async fn probe(cfg: &ProviderConfig, http: &Http) -> Result<String, String> 
 // 调用模型（价格智能获取等场景）
 // ---------------------------------------------------------------------------
 
-/// 调一次 Moonshot（OpenAI 兼容）对话接口；基址可能已带 `/v1`。
+/// 对话补全接口地址（通用调用 / 测速共用）；基址可能已带 `/v1`。
+pub fn chat_url(cfg: &ProviderConfig) -> String {
+    let base = api_base(cfg);
+    let path = if base.ends_with("/v1") {
+        "/chat/completions"
+    } else {
+        "/v1/chat/completions"
+    };
+    crate::http::join_url(&base, path)
+}
+
+/// 调一次 Moonshot（OpenAI 兼容）对话接口。
 pub async fn chat(
     cfg: &ProviderConfig,
     http: &Http,
@@ -125,21 +136,7 @@ pub async fn chat(
     user: &str,
 ) -> Result<String, String> {
     let key = api_token(cfg)?;
-    let base = api_base(cfg);
-    let path = if base.ends_with("/v1") {
-        "/chat/completions"
-    } else {
-        "/v1/chat/completions"
-    };
-    openai_chat(
-        http,
-        &crate::http::join_url(&base, path),
-        &key,
-        model,
-        system,
-        user,
-    )
-    .await
+    openai_chat(http, &chat_url(cfg), &key, model, system, user).await
 }
 
 /// 读取 Moonshot `/v1/models` 的可用模型列表。

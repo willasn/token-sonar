@@ -1329,3 +1329,173 @@ body.is-row-dragging {
     grid-column: span 1;
   }
 }
+
+/* ------------------------------ 大模型测速 ------------------------------ */
+
+.speed-grid {
+  display: grid;
+  grid-template-columns: 380px minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+
+.speed-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.speed-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text-mute);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.speed-run {
+  height: 40px;
+  justify-content: center;
+}
+
+.speed-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.speed-badge {
+  max-width: 260px;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--panel-3);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.speed-badge.is-warn {
+  border-color: transparent;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.speed-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+.speed-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+}
+
+.speed-metric.is-primary {
+  border-color: var(--border-strong);
+  background: linear-gradient(180deg, var(--panel-3), var(--panel-2));
+}
+
+.speed-metric .label {
+  font-size: 11.5px;
+  color: var(--text-mute);
+}
+
+.speed-metric strong {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.speed-metric strong em {
+  margin-left: 3px;
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-mute);
+}
+
+.speed-subtitle {
+  margin: var(--sp-4) 0 var(--sp-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.speed-preview {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  max-height: 240px;
+  overflow: auto;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.speed-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 320px;
+}
+
+.speed-empty-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-6);
+  text-align: center;
+  color: var(--text-mute);
+}
+
+.speed-empty-inner svg {
+  width: 28px;
+  height: 28px;
+}
+
+.speed-empty-inner h3 {
+  margin: var(--sp-2) 0 0;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.speed-empty-inner p {
+  margin: 0;
+  max-width: 320px;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.speed-history .table-wrap {
+  padding: 0 var(--sp-2) var(--sp-2);
+}
+
+@media (max-width: 1180px) {
+  .speed-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .speed-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

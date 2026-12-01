@@ -61,6 +61,26 @@ fn authorization(
     )
 }
 
+/// TokenHub 的 Timestamp ISO8601 参数按官方示例精确到秒；
+/// `to_rfc3339()` 会带上 `Utc::now()` 的纳秒小数，服务端会判 InvalidParameter。
+fn iso8601(t: chrono::DateTime<FixedOffset>) -> String {
+    t.format("%Y-%m-%dT%H:%M:%S%:z").to_string()
+}
+
+/// DescribeUsageRankList 的统计粒度下限（秒），按请求跨度分档。
+fn period_for_span(span_secs: i64) -> u32 {
+    const DAY: i64 = 86400;
+    if span_secs <= DAY {
+        60
+    } else if span_secs <= 5 * DAY {
+        300
+    } else if span_secs <= 10 * DAY {
+        3600
+    } else {
+        86400
+    }
+}
+
 fn credentials(cfg: &ProviderConfig) -> Result<(&str, &str), String> {
     let id = cfg.access_key_id.as_deref().unwrap_or_default().trim();
     let secret = cfg.access_key_secret.as_deref().unwrap_or_default().trim();
@@ -78,11 +98,26 @@ fn response(status: u16, value: Value, action: &str) -> Result<Value, String> {
         .get("Response")
         .ok_or_else(|| format!("{action}: 响应缺少 Response（HTTP {status}）"))?;
     if let Some(error) = r.get("Error").filter(|v| !v.is_null()) {
-        // 不回显服务端 Message，避免第三方响应包含凭证或账号信息。
         let code = pick_string(error, &["Code"]).unwrap_or_else(|| "UnknownError".into());
-        return Err(format!(
-            "{action}: {code}（请检查 CAM 权限、密钥及系统时间）"
-        ));
+        // 参数校验类错误的 Message 只描述本次请求参数本身，透出用于定位；
+        // 其余（鉴权、内部错误等）不回显，避免响应包含凭证或账号信息。
+        let detail = if code.starts_with("InvalidParameter") || code.starts_with("MissingParameter")
+        {
+            match pick_string(error, &["Message"]) {
+                Some(m) => {
+                    let t: String = m.chars().filter(|c| !c.is_control()).take(120).collect();
+                    if t.is_empty() {
+                        "（请检查 CAM 权限、密钥及系统时间）".into()
+                    } else {
+                        format!("：{t}")
+                    }
+                }
+                None => "（请检查 CAM 权限、密钥及系统时间）".into(),
+            }
+        } else {
+            "（请检查 CAM 权限、密钥及系统时间）".into()
+        };
+        return Err(format!("{action}: {code}{detail}"));
     }
     if !(200..300).contains(&status) {
         return Err(format!("{action}: HTTP {status}"));
@@ -374,7 +409,10 @@ pub async fn fetch(cfg: &ProviderConfig, http: &Http) -> UsageSnapshot {
         .single()
         .expect("fixed timezone");
     for (label, start) in [("今日", today), ("本月", month)] {
-        let body = json!({"Dimension": "model", "MetricType": "tokens", "StartTime": start.to_rfc3339(), "EndTime": now.to_rfc3339(), "ShowAll": true});
+        // 线上接口实测强制要求 Period（与文档「仅 ShowAll=false 时使用」不符），
+        // 按官方分档取跨度对应下限：≤1天→60；1~5天→300；5~10天→3600；>10天→86400。
+        let period = period_for_span((now - start).num_seconds());
+        let body = json!({"Dimension": "model", "MetricType": "tokens", "StartTime": iso8601(start), "EndTime": iso8601(now), "Period": period, "ShowAll": true});
         match call(http, creds, "tokenhub", "DescribeUsageRankList", &body).await {
             Ok(r) => match apply_usage(&mut snap, &r, label) {
                 Ok(()) => snap.ok = true,
@@ -411,6 +449,7 @@ pub async fn probe(cfg: &ProviderConfig, http: &Http) -> Result<String, String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::Timelike;
     use crate::models::ProviderKind;
 
     fn snapshot() -> UsageSnapshot {
@@ -497,11 +536,58 @@ mod tests {
     }
 
     #[test]
+    fn period_tiers_match_documented_span_bounds() {
+        assert_eq!(period_for_span(3600), 60);
+        assert_eq!(period_for_span(86400), 60);
+        assert_eq!(period_for_span(86401), 300);
+        assert_eq!(period_for_span(5 * 86400), 300);
+        assert_eq!(period_for_span(5 * 86400 + 1), 3600);
+        assert_eq!(period_for_span(10 * 86400), 3600);
+        assert_eq!(period_for_span(10 * 86400 + 1), 86400);
+        assert_eq!(period_for_span(31 * 86400), 86400);
+    }
+
+    #[test]
+    fn iso8601_is_second_precision() {
+        let tz = FixedOffset::east_opt(8 * 3600).unwrap();
+        let t = tz
+            .with_ymd_and_hms(2026, 11, 20, 15, 23, 45)
+            .single()
+            .unwrap()
+            .with_nanosecond(123_456_789)
+            .unwrap();
+        assert_eq!(iso8601(t), "2026-11-20T15:23:45+08:00");
+        assert_eq!(
+            iso8601(tz.with_ymd_and_hms(2026, 11, 20, 0, 0, 0).single().unwrap()),
+            "2026-11-20T00:00:00+08:00"
+        );
+    }
+
+    #[test]
     fn api_errors_never_echo_server_message() {
         let e = response(200, json!({"Response": {"Error": {"Code": "AuthFailure.SignatureFailure", "Message": "sensitive-placeholder"}}}), "DescribeTokenPlanList").unwrap_err();
         assert!(e.contains("AuthFailure.SignatureFailure"));
         assert!(!e.contains("sensitive-placeholder"));
         assert!(response(200, json!({}), "Test").is_err());
         assert!(response(403, json!({"Response": {}}), "Test").is_err());
+    }
+
+    #[test]
+    fn parameter_errors_echo_server_message_others_do_not() {
+        let e = response(
+            200,
+            json!({"Response": {"Error": {"Code": "InvalidParameter", "Message": "Dimension 取值非法"}}}),
+            "DescribeUsageRankList",
+        )
+        .unwrap_err();
+        assert!(e.contains("InvalidParameter"));
+        assert!(e.contains("Dimension 取值非法"));
+        let e = response(
+            200,
+            json!({"Response": {"Error": {"Code": "AuthFailure.SecretKeyNotFound", "Message": "sensitive-placeholder"}}}),
+            "DescribeUsageRankList",
+        )
+        .unwrap_err();
+        assert!(!e.contains("sensitive-placeholder"));
     }
 }

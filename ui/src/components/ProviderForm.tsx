@@ -12,7 +12,7 @@ import { useUi } from "./ui";
 import { useStore } from "../state/store";
 import { api, listen } from "../lib/api";
 import { t } from "../lib/i18n";
-import { Icon } from "../lib/icons";
+import { Icon, KindLogo } from "../lib/icons";
 import {
   KIND_GROUPS,
   KIND_INFO,
@@ -274,26 +274,28 @@ function ProviderFormBody({ model }: { model: FormModel }) {
   }
 
   return (
-    <>
-      {/* 一级分类：渠道类型 */}
-      <div className="pick-group">
-        <div className="pick-head">
-          <span className="pick-tag is-primary">{t("form.level1")}</span>
-          {t("form.type")}
+    <div className="picker-layout">
+      {/* 一级分类：渠道类型（左栏，固定宽度、可单独滚动） */}
+      <aside className="picker-side">
+        <div className="picker-side-head">
+          <div className="pick-head">
+            <span className="pick-tag is-primary">{t("form.level1")}</span>
+            {t("form.type")}
+          </div>
+          <div className="region-tabs" id="kindPick">
+            {KIND_GROUPS.map((group) => (
+              <button
+                key={group.region}
+                type="button"
+                className={"filter-pill" + (region === group.region ? " is-active" : "")}
+                onClick={() => switchRegion(group.region)}
+              >
+                {t(group.label)}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="region-tabs" id="kindPick">
-          {KIND_GROUPS.map((group) => (
-            <button
-              key={group.region}
-              type="button"
-              className={"filter-pill" + (region === group.region ? " is-active" : "")}
-              onClick={() => switchRegion(group.region)}
-            >
-              {t(group.label)}
-            </button>
-          ))}
-        </div>
-        <div className="kind-pick is-primary">
+        <div className="kind-pick is-primary picker-side-list">
           {activeGroup.kinds.map((k) => {
             const it = KIND_INFO[k];
             const disabled = !!it.unsupported;
@@ -308,9 +310,7 @@ function ProviderFormBody({ model }: { model: FormModel }) {
                 }
                 onClick={() => switchKind(k)}
               >
-                <span className="kind-icon" style={{ background: it.accent }}>
-                  {it.icon}
-                </span>
+                <KindLogo className="kind-icon" logo={it.logo} letter={it.icon} accent={it.accent} />
                 <span className="kind-text">
                   <b>
                     {t(it.name)}
@@ -322,201 +322,203 @@ function ProviderFormBody({ model }: { model: FormModel }) {
             );
           })}
         </div>
-      </div>
+      </aside>
 
-      {/* 二级分类：该渠道支持的接入方式 */}
-      <div className="pick-group">
-        <div className="pick-head">
-          <span className="pick-tag">{t("form.level2")}</span>
-          {t("form.mode")}
-        </div>
-        <div className="kind-pick is-secondary" id="modePick">
-          {modes.map((m) => {
-            const it = modeInfo(d.kind, m.key);
-            return (
-              <button
-                key={m.key}
-                type="button"
-                className={"kind-card" + (mode === m.key ? " is-active" : "")}
-                onClick={() => switchMode(m.key)}
-              >
-                <span
-                  className="kind-icon"
-                  style={{ background: m.key === "login" ? "var(--ok)" : info.accent }}
+      {/* 右栏：上部二级接入方式，主体为接入内容 */}
+      <section className="picker-main">
+        <div className="pick-group">
+          <div className="pick-head">
+            <span className="pick-tag">{t("form.level2")}</span>
+            {t("form.mode")}
+          </div>
+          <div className="kind-pick is-secondary" id="modePick">
+            {modes.map((m) => {
+              const it = modeInfo(d.kind, m.key);
+              return (
+                <button
+                  key={m.key}
+                  type="button"
+                  className={"kind-card" + (mode === m.key ? " is-active" : "")}
+                  onClick={() => switchMode(m.key)}
                 >
-                  <Icon name={m.icon} />
-                </span>
-                <span className="kind-text">
-                  <b>{t(info.cliUsage ? "plan.cliMode" : it.label)}</b>
-                  <i>{t(info.planHint || it.desc)}</i>
-                </span>
-              </button>
-            );
-          })}
+                  <span
+                    className="kind-icon"
+                    style={{ background: m.key === "login" ? "var(--ok)" : info.accent }}
+                  >
+                    <Icon name={m.icon} />
+                  </span>
+                  <span className="kind-text">
+                    <b>{t(info.cliUsage ? "plan.cliMode" : it.label)}</b>
+                    <i>{t(info.planHint || it.desc)}</i>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="pick-note">
+            <Icon name="info" />
+            <span>{info.planHint ? t(info.planHint) : t("form.reads", { v: t(current.gets) })}</span>
+          </div>
         </div>
-        <div className="pick-note">
-          <Icon name="info" />
-          <span>{info.planHint ? t(info.planHint) : t("form.reads", { v: t(current.gets) })}</span>
-        </div>
-      </div>
 
-      <div className="form-grid">
-        {info.plans ? <Field label={t("plan.type")} wide hint={t(info.planHint || "")}>
-          <select className="select" value={d.planType || "bss"} onChange={(e) => {
-            const planType = e.target.value as ProviderConfig["planType"];
-            const nextInfo = providerInfo({ ...d, planType });
-            setField({ planType, baseUrl: nextInfo.url.placeholder || "", cardView: nextInfo.quotaOnly ? "quota" : null });
-            model.setNote("");
-          }}>
-            {info.plans.map((plan) => <option key={plan.key} value={plan.key}>{t(plan.label)}</option>)}
-          </select>
-        </Field> : null}
-        <Field label={t("form.displayName")} wide>
-          <input
-            className="input"
-            value={d.name}
-            placeholder={t(info.name)}
-            onChange={(e) => setField({ name: e.target.value })}
-          />
-        </Field>
+        <div className="form-grid">
+          {info.plans ? <Field label={t("plan.type")} wide hint={t(info.planHint || "")}>
+            <select className="select" value={d.planType || "bss"} onChange={(e) => {
+              const planType = e.target.value as ProviderConfig["planType"];
+              const nextInfo = providerInfo({ ...d, planType });
+              setField({ planType, baseUrl: nextInfo.url.placeholder || "", cardView: nextInfo.quotaOnly ? "quota" : null });
+              model.setNote("");
+            }}>
+              {info.plans.map((plan) => <option key={plan.key} value={plan.key}>{t(plan.label)}</option>)}
+            </select>
+          </Field> : null}
+          <Field label={t("form.displayName")} wide>
+            <input
+              className="input"
+              value={d.name}
+              placeholder={t(info.name)}
+              onChange={(e) => setField({ name: e.target.value })}
+            />
+          </Field>
 
-        {info.cliUsage ? <Field label={t("plan.cliProfile")} wide hint={t("plan.cliHint")}>
-          <input className="input" value={d.cliProfile || ""} placeholder="plan-demo" onChange={(e) => setField({ cliProfile: e.target.value })} />
-        </Field> : <Field label={t(info.url.label)} wide hint={t(info.url.hint || "")}>
-          <input
-            className="input"
-            value={d.baseUrl || (info.official ? info.url.placeholder : "")}
-            placeholder={info.url.placeholder}
-            onChange={(e) => setField({ baseUrl: e.target.value })}
-          />
-        </Field>}
+          {info.cliUsage ? <Field label={t("plan.cliProfile")} wide hint={t("plan.cliHint")}>
+            <input className="input" value={d.cliProfile || ""} placeholder="plan-demo" onChange={(e) => setField({ cliProfile: e.target.value })} />
+          </Field> : <Field label={t(info.url.label)} wide hint={t(info.url.hint || "")}>
+            <input
+              className="input"
+              value={d.baseUrl || (info.official ? info.url.placeholder : "")}
+              placeholder={info.url.placeholder}
+              onChange={(e) => setField({ baseUrl: e.target.value })}
+            />
+          </Field>}
 
-        {/* 凭证字段：两种接入方式互斥，各自的凭证分开存，不互相覆盖 */}
-        {info.cliUsage ? null : mode === "login" ? (
-          <Field label={t(cred.label)} wide hint={t(cred.hint || "")}>
-            <div className="field-row">
+          {/* 凭证字段：两种接入方式互斥，各自的凭证分开存，不互相覆盖 */}
+          {info.cliUsage ? null : mode === "login" ? (
+            <Field label={t(cred.label)} wide hint={t(cred.hint || "")}>
+              <div className="field-row">
+                <input
+                  className="input"
+                  type="password"
+                  value={d.sessionToken || ""}
+                  placeholder={t(cred.placeholder || "")}
+                  onChange={(e) => setField({ sessionToken: e.target.value })}
+                />
+                <button type="button" className="btn" disabled={loginBusy} onClick={runLogin}>
+                  {loginBusy ? (
+                    <>
+                      <span className="spinner" />
+                      {t("form.waitingLogin")}
+                    </>
+                  ) : (
+                    <>
+                      <Icon name="logout" />
+                      {t("form.signIn")}
+                    </>
+                  )}
+                </button>
+              </div>
+            </Field>
+          ) : info.akSk ? (
+            // 云厂商：Access Key ID + Secret Key 双字段，签名鉴权（不是单个 API Key）
+            <>
+              <Field label={t(info.accessKeyIdLabel || "form.accessKeyId")}>
+                <input
+                  className="input"
+                  value={d.accessKeyId || ""}
+                  placeholder={info.api.placeholder || "AKLTxxxxxxxxxxxxxxxxxxxxxxxx"}
+                  onChange={(e) => setField({ accessKeyId: e.target.value })}
+                />
+              </Field>
+              <Field label={t(info.accessKeySecretLabel || "form.accessKeySecret")} hint={t(info.api.hint || "")}>
+                <input
+                  className="input"
+                  type="password"
+                  value={d.accessKeySecret || ""}
+                  placeholder={t("form.accessKeySecretPlaceholder")}
+                  onChange={(e) => setField({ accessKeySecret: e.target.value })}
+                />
+              </Field>
+            </>
+          ) : (
+            <Field label={t(cred.label)} wide hint={t(cred.hint || "")}>
               <input
                 className="input"
                 type="password"
-                value={d.sessionToken || ""}
+                value={d.token || ""}
                 placeholder={t(cred.placeholder || "")}
-                onChange={(e) => setField({ sessionToken: e.target.value })}
-              />
-              <button type="button" className="btn" disabled={loginBusy} onClick={runLogin}>
-                {loginBusy ? (
-                  <>
-                    <span className="spinner" />
-                    {t("form.waitingLogin")}
-                  </>
-                ) : (
-                  <>
-                    <Icon name="logout" />
-                    {t("form.signIn")}
-                  </>
-                )}
-              </button>
-            </div>
-          </Field>
-        ) : info.akSk ? (
-          // 云厂商：Access Key ID + Secret Key 双字段，签名鉴权（不是单个 API Key）
-          <>
-            <Field label={t(info.accessKeyIdLabel || "form.accessKeyId")}>
-              <input
-                className="input"
-                value={d.accessKeyId || ""}
-                placeholder={info.api.placeholder || "AKLTxxxxxxxxxxxxxxxxxxxxxxxx"}
-                onChange={(e) => setField({ accessKeyId: e.target.value })}
+                onChange={(e) => setField({ token: e.target.value })}
               />
             </Field>
-            <Field label={t(info.accessKeySecretLabel || "form.accessKeySecret")} hint={t(info.api.hint || "")}>
+          )}
+
+          {mode === "api" ? (
+            <Field label={t("form.credentialName")} wide>
               <input
                 className="input"
-                type="password"
-                value={d.accessKeySecret || ""}
-                placeholder={t("form.accessKeySecretPlaceholder")}
-                onChange={(e) => setField({ accessKeySecret: e.target.value })}
+                value={d.credentialName || ""}
+                placeholder={t("detail.defaultName")}
+                onChange={(e) => setField({ credentialName: e.target.value })}
               />
             </Field>
-          </>
-        ) : (
-          <Field label={t(cred.label)} wide hint={t(cred.hint || "")}>
+          ) : null}
+
+          {info.currencyFields ? (
+            <>
+              <Field label={t("form.currency")}>
+                <select
+                  className="select"
+                  value={d.currency || "CNY"}
+                  onChange={(e) => setField({ currency: e.target.value })}
+                >
+                  <option value="CNY">{t("form.currencyCny")}</option>
+                  <option value="USD">{t("form.currencyUsd")}</option>
+                  <option value="POINT">{t("form.currencyPoint")}</option>
+                </select>
+              </Field>
+              <Field label={t("form.quotaPerUnit")} hint={t("form.quotaPerUnitHint")}>
+                <input
+                  className="input"
+                  value={String(d.quotaPerUnit ?? "")}
+                  placeholder="500000"
+                  onChange={(e) => setField({ quotaPerUnit: parseFloat(e.target.value) || 500000 })}
+                />
+              </Field>
+              <Field label={t("form.displayInCurrency")} hint={t("form.displayInCurrencyHint")}>
+                <button
+                  type="button"
+                  className={"switch" + (d.displayInCurrency ? " is-on" : "")}
+                  onClick={() => setField({ displayInCurrency: !d.displayInCurrency })}
+                />
+              </Field>
+            </>
+          ) : null}
+
+          <Field label={t("form.accent")}>
             <input
-              className="input"
-              type="password"
-              value={d.token || ""}
-              placeholder={t(cred.placeholder || "")}
-              onChange={(e) => setField({ token: e.target.value })}
+              type="color"
+              value={d.accent || info.accent}
+              style={{
+                width: "100%",
+                height: 38,
+                padding: 2,
+                borderRadius: 10,
+                border: "1px solid var(--border)",
+                background: "var(--panel-2)",
+              }}
+              onChange={(e) => setField({ accent: e.target.value })}
             />
           </Field>
-        )}
-
-        {mode === "api" ? (
-          <Field label={t("form.credentialName")} wide>
+          <Field label={t("form.notes")} wide>
             <input
               className="input"
-              value={d.credentialName || ""}
-              placeholder={t("detail.defaultName")}
-              onChange={(e) => setField({ credentialName: e.target.value })}
+              value={d.notes || ""}
+              placeholder={t("form.notesPlaceholder")}
+              onChange={(e) => setField({ notes: e.target.value })}
             />
           </Field>
-        ) : null}
-
-        {info.currencyFields ? (
-          <>
-            <Field label={t("form.currency")}>
-              <select
-                className="select"
-                value={d.currency || "CNY"}
-                onChange={(e) => setField({ currency: e.target.value })}
-              >
-                <option value="CNY">{t("form.currencyCny")}</option>
-                <option value="USD">{t("form.currencyUsd")}</option>
-                <option value="POINT">{t("form.currencyPoint")}</option>
-              </select>
-            </Field>
-            <Field label={t("form.quotaPerUnit")} hint={t("form.quotaPerUnitHint")}>
-              <input
-                className="input"
-                value={String(d.quotaPerUnit ?? "")}
-                placeholder="500000"
-                onChange={(e) => setField({ quotaPerUnit: parseFloat(e.target.value) || 500000 })}
-              />
-            </Field>
-            <Field label={t("form.displayInCurrency")} hint={t("form.displayInCurrencyHint")}>
-              <button
-                type="button"
-                className={"switch" + (d.displayInCurrency ? " is-on" : "")}
-                onClick={() => setField({ displayInCurrency: !d.displayInCurrency })}
-              />
-            </Field>
-          </>
-        ) : null}
-
-        <Field label={t("form.accent")}>
-          <input
-            type="color"
-            value={d.accent || info.accent}
-            style={{
-              width: "100%",
-              height: 38,
-              padding: 2,
-              borderRadius: 10,
-              border: "1px solid var(--border)",
-              background: "var(--panel-2)",
-            }}
-            onChange={(e) => setField({ accent: e.target.value })}
-          />
-        </Field>
-        <Field label={t("form.notes")} wide>
-          <input
-            className="input"
-            value={d.notes || ""}
-            placeholder={t("form.notesPlaceholder")}
-            onChange={(e) => setField({ notes: e.target.value })}
-          />
-        </Field>
-      </div>
-    </>
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -548,6 +550,7 @@ export function ProviderFormModal(props: {
       title: isEdit ? t("form.editTitle") : t("form.addTitle"),
       subtitle: isEdit ? props.provider?.name || "" : t("form.addSub"),
       body: <ProviderFormBody model={model} />,
+      bodyClass: "is-split",
       wide: true,
       footNote: <FormNote model={model} />,
       buttons: [

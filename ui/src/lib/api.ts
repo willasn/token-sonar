@@ -12,6 +12,7 @@ import type {
   LedgerEntry,
   ProviderConfig,
   RemoteBackup,
+  SpeedTestResult,
   SyncConfig,
   SyncResult,
   UsageSnapshot,
@@ -80,6 +81,20 @@ export const api = {
   syncToRepo: (providers: ProviderConfig[], includeCredentials: boolean) =>
     invoke<SyncResult>("sync_to_repo", { providers, includeCredentials }),
 
-  startLogin: (command: "start_deepseek_login" | "start_mimo_login") => invoke<string>(command),
+  startLogin: (command: "start_deepseek_login") => invoke<string>(command),
   deepseekLoginToken: () => invoke<string | null>("deepseek_login_token"),
+
+  /* ---------------------------- 大模型测速 ---------------------------- */
+  listProviderModels: (providerId: string) =>
+    invoke<string[]>("list_provider_models", { providerId }),
+  speedTest: (opts: {
+    providerId?: string | null;
+    baseUrl?: string | null;
+    apiKey?: string | null;
+    model: string;
+    prompt?: string | null;
+    maxTokens?: number;
+    /** 自定义模式的接口协议：openai / responses / anthropic / gemini */
+    protocol?: string | null;
+  }) => invoke<SpeedTestResult>("speed_test", opts),
 };

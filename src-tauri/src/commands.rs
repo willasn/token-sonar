@@ -343,3 +343,91 @@ pub fn open_external_url(url: String) -> Result<(), String> {
         .map(|_| ())
         .map_err(|e| format!("打开链接失败: {e}"))
 }
+
+// ---------------------------------------------------------------------------
+// 大模型测速
+// ---------------------------------------------------------------------------
+
+/// 列出某个厂商凭证下可用的模型 ID（测速时选择用，不支持时返回空）。
+#[tauri::command]
+pub async fn list_provider_models(
+    app: AppHandle,
+    provider_id: String,
+) -> Result<Vec<String>, String> {
+    let cfg = {
+        let store = app.state::<AppStore>();
+        store
+            .get_provider(&provider_id)
+            .ok_or_else(|| "未找到该账号".to_string())?
+    };
+    if !providers::supports_chat(cfg.kind) {
+        return Ok(Vec::new());
+    }
+    let http = Http::new()?;
+    Ok(providers::list_models(&cfg, &http).await)
+}
+
+/// 大模型测速：按已有厂商凭证或自定义接口发起流式对话，返回首 Token 延迟与吞吐。
+#[tauri::command]
+pub async fn speed_test(
+    app: AppHandle,
+    provider_id: Option<String>,
+    base_url: Option<String>,
+    api_key: Option<String>,
+    model: String,
+    prompt: Option<String>,
+    max_tokens: Option<u32>,
+    protocol: Option<String>,
+) -> Result<crate::speedtest::SpeedTestResult, String> {
+    let model = model.trim().to_string();
+    if model.is_empty() {
+        return Err("请填写模型 ID".to_string());
+    }
+
+    let provider_id = provider_id.unwrap_or_default();
+    let provider_id = provider_id.trim();
+
+    let (url, key, protocol) = if provider_id.is_empty() {
+        // 自定义模式：接口地址按用户填写的完整端点原样使用，不做路径补全
+        let base = base_url.unwrap_or_default();
+        let base = base.trim();
+        if base.is_empty() {
+            return Err("请填写接口地址".to_string());
+        }
+        if !(base.starts_with("http://") || base.starts_with("https://")) {
+            return Err("接口地址需填写完整端点（以 http:// 或 https:// 开头）".to_string());
+        }
+        let key = api_key.unwrap_or_default().trim().to_string();
+        if key.is_empty() {
+            return Err("请填写 API Key".to_string());
+        }
+        let protocol =
+            crate::speedtest::Protocol::parse(protocol.as_deref().unwrap_or_default())?;
+        (base.to_string(), key, protocol)
+    } else {
+        let cfg = {
+            let store = app.state::<AppStore>();
+            store
+                .get_provider(provider_id)
+                .ok_or_else(|| "未找到该账号".to_string())?
+        };
+        (
+            providers::chat_url(&cfg)?,
+            providers::util::api_token(&cfg)?,
+            crate::speedtest::Protocol::OpenAi,
+        )
+    };
+
+    let prompt = prompt.unwrap_or_default();
+    let prompt = prompt.trim();
+    let prompt = if prompt.is_empty() {
+        crate::speedtest::DEFAULT_PROMPT
+    } else {
+        prompt
+    };
+    let max_tokens = max_tokens
+        .unwrap_or(crate::speedtest::DEFAULT_MAX_TOKENS)
+        .clamp(16, 4096);
+
+    crate::speedtest::run(&url, &key, &model, prompt, max_tokens, protocol).await
+}
