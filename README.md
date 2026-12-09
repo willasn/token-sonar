@@ -224,6 +224,12 @@ TokenSonar/
 - `util.rs`：`to_f64` / `pick` / `pick_f64` / `pick_string` / `record_arrays` /
   `find_usage_records` / `record_date` / `recent_dates` 等容错工具。
 
+### `mcp.rs`
+应用内嵌的 MCP Server（`rmcp` + Streamable HTTP）：只监听 `127.0.0.1`，每个请求校验
+Bearer Token；把缓存快照以只读工具（`list_accounts` / `get_overview` / `get_usage` /
+`list_quotas` / `get_ledger`）暴露给 Claude Code、Cursor 等客户端。返回前经过脱敏，
+不包含 API Key / 密码 / 会话凭证；端口被占用时自动顺延，生命周期跟随应用。
+
 ### `commands.rs`
 见下方 [Tauri 命令 API](#tauri-命令-api)。并发刷新使用 `tauri::async_runtime::spawn`，
 单个账号失败不影响其他账号。
@@ -265,6 +271,8 @@ TokenSonar/
 | `get_settings` | — | `AppSettings` | 应用设置 |
 | `save_settings` | `{ settings }` | `null` | 保存设置 |
 | `get_app_info` | — | `{ name, version, dataDir }` | 关于信息 |
+| `get_mcp_status` | — | `McpStatus` | MCP 服务运行状态（实际端口 / 地址 / 令牌） |
+| `apply_mcp_config` | `{ input }` | `McpStatus` | 启停 MCP 服务、修改端口、重置令牌并持久化到 `mcp.json` |
 | `open_data_dir` | — | `null` | 在系统文件管理器中打开数据目录 |
 | `open_external_url` | `{ url }` | `null` | 用系统默认浏览器打开外部链接（厂商控制台） |
 | `auto_update_check` | — | `{ hasUpdate, current, latest, notes, publishedAt }` | 并行探测 R2 / GitHub 更新源（单源超时 5 秒） |
@@ -282,6 +290,7 @@ TokenSonar/
 | `snapshots.json` | `providerId -> UsageSnapshot` |
 | `ledger.json` | 本地台账条目 |
 | `settings.json` | 主题、货币、自动刷新等 |
+| `mcp.json` | MCP 服务开关、端口与访问令牌（仅本机，不参与 Git 同步） |
 
 > 凭证加密存储（Keychain / Credential Manager）在 Roadmap 中，见 `FEATURES.md`。
 

@@ -10,6 +10,7 @@ import type {
   AppInfo,
   AppSettings,
   LedgerEntry,
+  McpStatus,
   ProviderConfig,
   RemoteBackup,
   SpeedTestResult,
@@ -73,6 +74,14 @@ export const api = {
   saveSettings: (settings: AppSettings) => invoke<null>("save_settings", { settings }),
   getAppInfo: () => invoke<AppInfo>("get_app_info"),
   openDataDir: () => invoke<null>("open_data_dir"),
+
+  /* ---------------------------- MCP 服务 ---------------------------- */
+  getMcpStatus: () => invoke<McpStatus>("get_mcp_status"),
+  applyMcpConfig: (input: {
+    enabled: boolean;
+    port: number;
+    regenerateToken?: boolean;
+  }) => invoke<McpStatus>("apply_mcp_config", { input }),
 
   getSyncConfig: () => invoke<SyncConfig>("get_sync_config"),
   saveSyncConfig: (config: SyncConfig) => invoke<SyncConfig>("save_sync_config", { config }),

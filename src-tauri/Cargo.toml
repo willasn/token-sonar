@@ -4,7 +4,7 @@ version = "0.1.8"
 description = "TokenSonar - 多厂商 AI Token 用量 / 余额 / 费用监控台"
 authors = ["TokenSonar"]
 edition = "2021"
-rust-version = "1.77.2"
+rust-version = "1.88"
 
 [lib]
 name = "token_sonar_lib"
@@ -24,7 +24,9 @@ tauri-plugin-process = "2"
 semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "process", "io-util"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "process", "io-util", "net"] }
+tokio-util = "0.7"
+uuid = { version = "1", features = ["v4"] }
 chrono = { version = "0.4", features = ["serde"] }
 reqwest = { version = "0.12", default-features = false, features = [
     "json",
@@ -43,6 +45,10 @@ git2 = { version = "0.21", default-features = false, features = [
     "vendored-libgit2",
     "vendored-openssl",
 ] }
+# 应用内嵌 MCP Server：把本机用量快照以只读工具暴露给 Claude / Cursor 等 AI 客户端
+rmcp = { version = "3.12.1", features = ["server", "macros", "transport-streamable-http-server", "schemars"] }
+axum = "0.8"
+schemars = "1"
 
 [profile.dev]
 # 自己的代码保留 file:line（panic 回溯可用），但去掉变量级调试信息，大幅减小体积

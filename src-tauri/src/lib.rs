@@ -2,6 +2,7 @@ mod auto_update;
 mod commands;
 mod http;
 mod login;
+mod mcp;
 mod models;
 mod providers;
 mod speedtest;
@@ -65,8 +66,21 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let store = AppStore::new(&app.handle().clone())?;
-            app.manage(store);
+            let mcp_manager = mcp::McpManager::new(store.clone());
+            app.manage(mcp_manager.clone());
+            app.manage(store.clone());
             build_tray(app)?;
+
+            let mut mcp_config = store.load_mcp_config();
+            if mcp_config.enabled {
+                if mcp_config.token.trim().is_empty() {
+                    mcp_config.token = mcp::new_token();
+                    let _ = store.save_mcp_config(&mcp_config);
+                }
+                tauri::async_runtime::spawn(async move {
+                    mcp_manager.apply(&mcp_config).await;
+                });
+            }
             Ok(())
         })
         // 关闭主窗口只收进托盘，不退出应用
@@ -106,6 +120,8 @@ pub fn run() {
             auto_update::auto_update_install,
             login::start_deepseek_login,
             login::deepseek_login_token,
+            mcp::get_mcp_status,
+            mcp::apply_mcp_config,
         ])
         .build(tauri::generate_context!())
         .expect("error while running TokenSonar")

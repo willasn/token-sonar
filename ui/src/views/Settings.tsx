@@ -18,6 +18,7 @@ import { useUi } from "@/components/ui";
 import { showUpdateModal } from "@/components/UpdateModal";
 import type {
   AppSettings,
+  McpStatus,
   ProviderConfig,
   RemoteBackup,
   SyncConfig,
@@ -194,6 +195,92 @@ export function Settings() {
       setUpdateStatus(tr("settings.checkFailed", { msg: errText(e) }));
     } finally {
       setCheckingUpdate(false);
+    }
+  };
+
+  /* ------------------------------ MCP 服务 ------------------------------ */
+
+  const [mcp, setMcp] = useState<McpStatus | null>(null);
+  const [mcpPort, setMcpPort] = useState(8765);
+  const [mcpBusy, setMcpBusy] = useState(false);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let cancelled = false;
+    api
+      .getMcpStatus()
+      .then((status) => {
+        if (cancelled) return;
+        setMcp(status);
+        setMcpPort(status.port);
+      })
+      .catch((e) => {
+        if (!cancelled) toast(errText(e), "error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [toast]);
+
+  const applyMcp = async (opts: {
+    enabled?: boolean;
+    port?: number;
+    regenerateToken?: boolean;
+  }) => {
+    if (mcpBusy) return;
+    const port = opts.port ?? mcpPort;
+    if (!Number.isFinite(port) || port < 1024 || port > 65535) {
+      toast(tr("mcp.portInvalid"), "error");
+      return;
+    }
+    setMcpBusy(true);
+    try {
+      const status = await api.applyMcpConfig({
+        enabled: opts.enabled ?? !!mcp?.enabled,
+        port,
+        regenerateToken: opts.regenerateToken,
+      });
+      setMcp(status);
+      setMcpPort(status.port);
+      if (status.error) {
+        toast(status.error, "error");
+      } else if (opts.regenerateToken) {
+        toast(tr("mcp.tokenRegenerated"), "ok");
+      } else if (opts.enabled !== undefined) {
+        toast(tr(opts.enabled ? "mcp.started" : "mcp.stoppedToast"), "ok");
+      } else {
+        toast(tr("mcp.applied"), "ok");
+      }
+    } catch (e) {
+      toast(errText(e), "error");
+    } finally {
+      setMcpBusy(false);
+    }
+  };
+
+  const copyMcpConfig = async () => {
+    if (!mcp) return;
+    const snippet = JSON.stringify(
+      {
+        mcpServers: {
+          "token-sonar": {
+            type: "http",
+            url: mcp.url,
+            headers: { Authorization: `Bearer ${mcp.token}` },
+          },
+        },
+      },
+      null,
+      2
+    );
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) {
+        throw new Error("clipboard unavailable");
+      }
+      await navigator.clipboard.writeText(snippet);
+      toast(tr("common.copyOk"), "ok");
+    } catch {
+      toast(tr("common.copyFail"), "error");
     }
   };
 
@@ -589,6 +676,94 @@ export function Settings() {
               {tr("settings.resetDemo")}
             </button>
           </SettingRow>
+        ) : null}
+      </div>
+
+      <div className="card" id="mcpCard" style={{ marginTop: 16 }}>
+        <div className="settings-list">
+          <SettingRow
+            label={tr("mcp.title")}
+            desc={isTauri() ? tr("mcp.desc") : tr("mcp.desktopOnly")}
+          >
+            <div className="mcp-status">
+              <span className={"chip" + (mcp?.running ? " chip-teal" : "")}>
+                {mcp?.running ? tr("mcp.running") : tr("mcp.stopped")}
+              </span>
+              <button
+                className={"switch" + (mcp?.enabled ? " is-on" : "")}
+                id="setMcpEnabled"
+                disabled={!isTauri() || mcpBusy}
+                onClick={() => applyMcp({ enabled: !mcp?.enabled })}
+              />
+            </div>
+          </SettingRow>
+        </div>
+
+        {isTauri() && mcp ? (
+          <div className="sync-form mcp-form">
+            <div className="form-grid">
+              <SyncField label={tr("mcp.endpoint")} wide>
+                <input
+                  className="input"
+                  readOnly
+                  value={mcp.url}
+                  onFocus={(e) => e.currentTarget.select()}
+                />
+              </SyncField>
+              <SyncField label={tr("mcp.port")}>
+                <div className="field-row">
+                  <input
+                    className="input"
+                    type="number"
+                    min={1024}
+                    max={65535}
+                    value={mcpPort}
+                    onChange={(e) => setMcpPort(parseInt(e.target.value, 10) || 0)}
+                  />
+                  <button
+                    className="btn"
+                    disabled={mcpBusy}
+                    onClick={() => applyMcp({ port: mcpPort })}
+                  >
+                    {tr("mcp.applyPort")}
+                  </button>
+                </div>
+              </SyncField>
+              <SyncField label={tr("mcp.token")}>
+                <div className="field-row">
+                  <input className="input" readOnly type="password" value={mcp.token} />
+                  <button
+                    className="btn"
+                    disabled={mcpBusy}
+                    onClick={() => applyMcp({ regenerateToken: true })}
+                  >
+                    {tr("mcp.regenerate")}
+                  </button>
+                </div>
+              </SyncField>
+            </div>
+
+            <div className="pick-note">
+              <Icon name="info" />
+              <span>
+                {tr("mcp.security")} {tr("mcp.copyHint")}
+              </span>
+            </div>
+
+            {mcp.error ? <div className="sync-status is-error">{mcp.error}</div> : null}
+
+            <div className="sync-bar">
+              <div className="sync-status">
+                {tr("mcp.portDesc")}
+              </div>
+              <div className="actions">
+                <button className="btn btn-primary" onClick={copyMcpConfig}>
+                  <Icon name="note" />
+                  {tr("mcp.copyConfig")}
+                </button>
+              </div>
+            </div>
+          </div>
         ) : null}
       </div>
 

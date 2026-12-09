@@ -1053,6 +1053,27 @@ export async function mockInvoke(cmd: string, args: Record<string, any>): Promis
       return null;
     case "get_app_info":
       return { name: "TokenSonar", version: "0.1.0 (demo)", dataDir: "浏览器演示模式" };
+    case "get_mcp_status":
+      return {
+        enabled: false,
+        running: false,
+        port: 8765,
+        url: "http://127.0.0.1:8765/mcp",
+        token: "ts_demo_token",
+        error: null,
+      };
+    case "apply_mcp_config": {
+      const input = args.input || {};
+      const port = Number(input.port) || 8765;
+      return {
+        enabled: !!input.enabled,
+        running: false,
+        port,
+        url: `http://127.0.0.1:${port}/mcp`,
+        token: "ts_demo_token",
+        error: null,
+      };
+    }
     case "open_data_dir":
       return null;
     case "open_external_url":

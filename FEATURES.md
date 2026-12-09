@@ -499,6 +499,25 @@ Token 过期时错误提示会引导回到「登录获取」重新授权。
 
 ---
 
+## 9.4 MCP 服务
+
+应用内嵌只读 MCP Server，让 Claude Code、Cursor、Qoder 等 AI 客户端直接查询本机用量数据。
+
+| 项目 | 说明 |
+| --- | --- |
+| 传输 | Streamable HTTP（`rmcp`），端点 `http://127.0.0.1:<port>/mcp`，默认端口 8765 |
+| 安全 | 仅监听回环地址；每个请求校验 `Authorization: Bearer <token>`；令牌首次启用时生成，可在设置页重置 |
+| 工具 | `list_accounts`（账号与余额）、`get_overview`（按币种聚合）、`get_usage`（单账号 / 全账号明细与逐日用量）、`list_quotas`（套餐窗口与重置时间）、`get_ledger`（本地台账） |
+| 数据 | 只读上次刷新快照，返回 `fetchedAt` / `lastRefreshOk` 标明新鲜度；不触发厂商接口 |
+| 脱敏 | 响应经独立 DTO 组装，不包含 API Key、密码、会话凭证、手动录入的 Key secret |
+| 多币种 | 总览按币种分组返回，禁止跨币种直接求和 |
+| 生命周期 | 随应用启动（配置开启时）；设置页可随时启停、改端口、重置令牌；端口占用自动顺延 |
+| 配置 | `mcp.json`（`enabled` / `port` / `token`），仅本机保存，不参与 Git 同步 |
+
+实现：后端 `src-tauri/src/mcp.rs`（TokenSonarMcp 工具路由 + McpManager 生命周期 + Bearer 鉴权中间件）+ Tauri 命令 `get_mcp_status` / `apply_mcp_config`；前端设置页「MCP 服务」卡片（`ui/src/views/Settings.tsx`）。
+
+---
+
 ## 10. 数据与存储
 
 - 全部数据以 JSON 存放于系统应用数据目录（原子写入，先写 `.tmp` 再 rename）
@@ -506,6 +525,7 @@ Token 过期时错误提示会引导回到「登录获取」重新授权。
   - `snapshots.json`：最近一次抓取的用量快照（key = 账号 id）
   - `ledger.json`：本地台账
   - `settings.json`：应用设置
+  - `mcp.json`：MCP 服务开关、端口与访问令牌（仅本机，不参与同步）
   - `sync.json`：Git 仓库同步配置（含凭证，明文）
   - `sync-repo/`：同步目标仓库的本机暂存副本
 - 不依赖任何后端服务，除用户主动触发的 Git 同步外不上传任何数据

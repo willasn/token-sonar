@@ -4,6 +4,7 @@
 //! - `snapshots.json`  最近一次抓取到的用量快照
 //! - `ledger.json`     本地台账（无用量接口厂商的手工记录）
 //! - `settings.json`   应用设置
+//! - `mcp.json`        MCP 服务配置（端口 / 令牌，仅本机）
 //! - `sync.json`       Git 仓库同步配置
 //! - `sync-repo/`      远端同步仓库在本机的暂存副本
 
@@ -13,10 +14,20 @@ use std::path::PathBuf;
 
 use tauri::{Manager, Runtime};
 
-use crate::models::{AppSettings, LedgerEntry, ProviderConfig, SyncConfig, UsageSnapshot};
+use crate::models::{
+    AppSettings, LedgerEntry, McpConfig, ProviderConfig, SyncConfig, UsageSnapshot,
+};
 
+#[derive(Clone)]
 pub struct AppStore {
     dir: PathBuf,
+}
+
+#[cfg(test)]
+impl AppStore {
+    pub fn for_test(dir: PathBuf) -> Self {
+        AppStore { dir }
+    }
 }
 
 impl AppStore {
@@ -158,6 +169,20 @@ impl AppStore {
 
     pub fn save_settings(&self, settings: &AppSettings) -> Result<(), String> {
         self.write_json("settings.json", settings)
+    }
+
+    // -- MCP 服务 ----------------------------------------------------------
+
+    pub fn load_mcp_config(&self) -> McpConfig {
+        let mut cfg = self.read_json::<McpConfig>("mcp.json");
+        if cfg.port == 0 {
+            cfg.port = 8765;
+        }
+        cfg
+    }
+
+    pub fn save_mcp_config(&self, config: &McpConfig) -> Result<(), String> {
+        self.write_json("mcp.json", config)
     }
 
     // -- Git 同步 ----------------------------------------------------------

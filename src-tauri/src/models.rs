@@ -632,6 +632,36 @@ impl Default for AppSettings {
 }
 
 // ---------------------------------------------------------------------------
+// 应用内嵌 MCP Server
+// ---------------------------------------------------------------------------
+
+/// MCP 服务配置（存放在 `mcp.json`，仅本机，不参与 Git 同步）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct McpConfig {
+    /// 是否随应用启动
+    pub enabled: bool,
+    /// 期望监听端口；实际端口可能因占用顺延
+    pub port: u16,
+    /// Bearer 访问令牌，第一次启用时生成
+    pub token: String,
+}
+
+fn default_mcp_port() -> u16 {
+    8765
+}
+
+impl Default for McpConfig {
+    fn default() -> Self {
+        McpConfig {
+            enabled: false,
+            port: default_mcp_port(),
+            token: String::new(),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Git 仓库同步
 // ---------------------------------------------------------------------------
 

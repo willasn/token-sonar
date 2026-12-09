@@ -192,6 +192,17 @@ export interface AppInfo {
   dataDir: string;
 }
 
+/** 应用内嵌 MCP Server 的运行状态 */
+export interface McpStatus {
+  enabled: boolean;
+  running: boolean;
+  /** 实际监听端口（配置端口被占用时会顺延） */
+  port: number;
+  url: string;
+  token: string;
+  error?: string | null;
+}
+
 export interface SyncConfig {
   repoUrl: string;
   username: string;

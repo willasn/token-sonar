@@ -1027,6 +1027,18 @@ body.is-row-dragging {
   color: var(--text-mute);
 }
 
+/* ============================ MCP 服务卡片 ============================ */
+
+.mcp-status {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.mcp-form .field-row .input {
+  min-width: 0;
+}
+
 /* ============================ Git 同步卡片 ============================ */
 
 .sync-form {
