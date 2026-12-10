@@ -26,6 +26,8 @@
     "allow-get-app-info",
     "allow-open-data-dir",
     "allow-open-external-url",
+    "allow-export-backup",
+    "allow-import-backup",
     "allow-get-sync-config",
     "allow-save-sync-config",
     "allow-test-sync-connection",

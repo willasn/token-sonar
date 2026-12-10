@@ -228,3 +228,19 @@ export interface RemoteBackup {
   branch: string;
   commit?: string | null;
 }
+
+/** 本地备份导出结果 */
+export interface BackupExportResult {
+  path: string;
+  providers: number;
+}
+
+/** 本地备份导入结果 */
+export interface BackupImportResult {
+  providers: number;
+  total: number;
+  settings: boolean;
+  sync: boolean;
+  mcp: boolean;
+  language?: string | null;
+}

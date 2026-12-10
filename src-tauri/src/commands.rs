@@ -4,8 +4,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
 
+use crate::backup::{ExportSummary, ImportSummary};
 use crate::http::Http;
+use crate::mcp::McpManager;
 use crate::models::{
     AppSettings, LedgerEntry, ProviderConfig, RemoteBackup, SyncConfig, SyncResult, UsageSnapshot,
 };
@@ -235,6 +238,68 @@ pub fn open_data_dir(store: State<AppStore>) -> Result<(), String> {
         .spawn()
         .map(|_| ())
         .map_err(|e| format!("打开数据目录失败: {e}"))
+}
+
+// ---------------------------------------------------------------------------
+// 本地备份（导入 / 导出）
+// ---------------------------------------------------------------------------
+
+/// 导出全部连接与配置：弹出系统保存对话框，写出单个 JSON 备份文件。
+/// 用户取消时返回 None。
+#[tauri::command]
+pub async fn export_backup(
+    app: AppHandle,
+    title: Option<String>,
+) -> Result<Option<ExportSummary>, String> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_title(title.unwrap_or_else(|| "导出 TokenSonar 备份".to_string()))
+        .add_filter("JSON", &["json"])
+        .set_file_name(crate::backup::default_file_name())
+        .blocking_save_file();
+    let Some(path) = picked.and_then(|p| p.into_path().ok()) else {
+        return Ok(None);
+    };
+    let store = app.state::<AppStore>();
+    crate::backup::export(&store, &path).map(Some)
+}
+
+/// 从备份文件恢复连接与配置：弹出系统文件选择对话框。
+/// `mode` 为 `merge`（默认，保留本机已有连接）或 `replace`（完全覆盖）。
+/// 用户取消时返回 None。
+#[tauri::command]
+pub async fn import_backup(
+    app: AppHandle,
+    manager: State<'_, McpManager>,
+    mode: Option<String>,
+    title: Option<String>,
+) -> Result<Option<ImportSummary>, String> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_title(title.unwrap_or_else(|| "选择 TokenSonar 备份文件".to_string()))
+        .add_filter("JSON", &["json"])
+        .blocking_pick_file();
+    let Some(path) = picked.and_then(|p| p.into_path().ok()) else {
+        return Ok(None);
+    };
+
+    let outcome = {
+        let store = app.state::<AppStore>();
+        crate::backup::import(
+            &store,
+            &path,
+            crate::backup::ImportMode::parse(mode.as_deref()),
+        )?
+    };
+
+    // 备份里的 MCP 配置立即生效；失败原因会体现在状态里，不阻断本次导入。
+    if let Some(config) = outcome.mcp_config.as_ref() {
+        let _ = manager.apply(config).await;
+    }
+
+    Ok(Some(outcome.summary))
 }
 
 // ---------------------------------------------------------------------------

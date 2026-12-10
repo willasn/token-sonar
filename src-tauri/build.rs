@@ -20,6 +20,8 @@ const COMMANDS: &[&str] = &[
     "get_app_info",
     "open_data_dir",
     "open_external_url",
+    "export_backup",
+    "import_backup",
     "get_sync_config",
     "save_sync_config",
     "test_sync_connection",

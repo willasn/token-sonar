@@ -9,6 +9,8 @@ import { mockInvoke } from "./mock";
 import type {
   AppInfo,
   AppSettings,
+  BackupExportResult,
+  BackupImportResult,
   LedgerEntry,
   McpStatus,
   ProviderConfig,
@@ -74,6 +76,12 @@ export const api = {
   saveSettings: (settings: AppSettings) => invoke<null>("save_settings", { settings }),
   getAppInfo: () => invoke<AppInfo>("get_app_info"),
   openDataDir: () => invoke<null>("open_data_dir"),
+
+  /* ---------------------------- 本地备份 ---------------------------- */
+  exportBackup: (title?: string) =>
+    invoke<BackupExportResult | null>("export_backup", { title: title ?? null }),
+  importBackup: (mode: "merge" | "replace", title?: string) =>
+    invoke<BackupImportResult | null>("import_backup", { mode, title: title ?? null }),
 
   /* ---------------------------- MCP 服务 ---------------------------- */
   getMcpStatus: () => invoke<McpStatus>("get_mcp_status"),

@@ -116,7 +116,8 @@ interface SyncStatusState {
 /* ------------------------------ 视图主体 ------------------------------ */
 
 export function Settings() {
-  const { state, saveSettings, loadSync, saveSyncConfig, pullRemote, pushMerged } = useStore();
+  const { state, reload, saveSettings, loadSync, saveSyncConfig, pullRemote, pushMerged } =
+    useStore();
   const ui = useUi();
   const { toast, openModal, closeModal } = ui;
   const tr = useT();
@@ -281,6 +282,97 @@ export function Settings() {
       toast(tr("common.copyOk"), "ok");
     } catch {
       toast(tr("common.copyFail"), "error");
+    }
+  };
+
+  /* ------------------------------ 本地备份 ------------------------------ */
+
+  const [backupBusy, setBackupBusy] = useState(false);
+
+  const onExport = async () => {
+    if (backupBusy || !isTauri()) return;
+    setBackupBusy(true);
+    try {
+      const res = await api.exportBackup(tr("backup.saveTitle"));
+      if (!res) return; // 用户取消
+      toast(tr("backup.exported", { n: res.providers }), "ok");
+    } catch (e) {
+      toast(errText(e), "error");
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  /** 导入方式：merge（默认）/ replace，取消返回 null */
+  const pickImportMode = (): Promise<"merge" | "replace" | null> =>
+    new Promise((resolve) => {
+      let done = false;
+      const finish = (v: "merge" | "replace" | null) => {
+        if (done) return;
+        done = true;
+        closeModal();
+        resolve(v);
+      };
+      openModal({
+        title: tr("backup.modeTitle"),
+        subtitle: tr("backup.modeSubtitle"),
+        body: (
+          <>
+            <ul className="conflict-list">
+              <li>
+                <strong>{tr("backup.modeMerge")}</strong>
+                <span>{tr("backup.modeMergeHint")}</span>
+              </li>
+              <li>
+                <strong>{tr("backup.modeReplace")}</strong>
+                <span>{tr("backup.modeReplaceHint")}</span>
+              </li>
+            </ul>
+            <div className="hint">{tr("backup.modeWarning")}</div>
+          </>
+        ),
+        onClose: () => finish(null),
+        buttons: [
+          { label: tr("common.cancel"), onClick: () => finish(null) },
+          { label: tr("backup.modeReplace"), onClick: () => finish("replace") },
+          { label: tr("backup.modeMerge"), kind: "btn-primary", onClick: () => finish("merge") },
+        ],
+      });
+    });
+
+  const onImport = async () => {
+    if (backupBusy || !isTauri()) return;
+    const mode = await pickImportMode();
+    if (!mode) return;
+    setBackupBusy(true);
+    try {
+      const res = await api.importBackup(mode, tr("backup.openTitle"));
+      if (!res) return; // 用户取消
+      await reload();
+      const cfg = await loadSync();
+      setSyncCfg(cfg);
+      setForm({
+        repoUrl: cfg.repoUrl || "",
+        username: cfg.username || "",
+        password: cfg.password || "",
+        email: cfg.email || "",
+        branch: cfg.branch || "main",
+      });
+      if (res.mcp) {
+        try {
+          const status = await api.getMcpStatus();
+          setMcp(status);
+          setMcpPort(status.port);
+        } catch {
+          /* MCP 状态刷新失败不影响导入结果 */
+        }
+      }
+      if (res.language) setLocale(res.language);
+      toast(tr("backup.imported", { n: res.providers }), "ok");
+    } catch (e) {
+      toast(errText(e), "error");
+    } finally {
+      setBackupBusy(false);
     }
   };
 
@@ -677,6 +769,40 @@ export function Settings() {
             </button>
           </SettingRow>
         ) : null}
+      </div>
+
+      <div className="card" id="backupCard" style={{ marginTop: 16 }}>
+        <div className="settings-list">
+          <SettingRow label={tr("backup.title")} desc={tr("backup.desc")}>
+            <span className="chip chip-accent">JSON</span>
+          </SettingRow>
+          <SettingRow label={tr("backup.exportTitle")} desc={tr("backup.exportDesc")}>
+            <button
+              className="btn"
+              id="setExportBackup"
+              disabled={backupBusy || !isTauri()}
+              onClick={onExport}
+            >
+              <Icon name="download" />
+              {tr("backup.export")}
+            </button>
+          </SettingRow>
+          <SettingRow label={tr("backup.importTitle")} desc={tr("backup.importDesc")}>
+            <button
+              className="btn"
+              id="setImportBackup"
+              disabled={backupBusy || !isTauri()}
+              onClick={onImport}
+            >
+              <Icon name="upload" />
+              {tr("backup.import")}
+            </button>
+          </SettingRow>
+        </div>
+        <div className="pick-note" style={{ margin: "12px 20px 16px" }}>
+          <Icon name="info" />
+          <span>{isTauri() ? tr("backup.warning") : tr("backup.desktopOnly")}</span>
+        </div>
       </div>
 
       <div className="card" id="mcpCard" style={{ marginTop: 16 }}>

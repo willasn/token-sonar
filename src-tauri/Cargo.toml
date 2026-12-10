@@ -20,6 +20,8 @@ tauri = { version = "2", features = ["devtools", "tray-icon"] }
 tauri-plugin-updater = "2"
 # 更新安装完成后重启应用
 tauri-plugin-process = "2"
+# 本地备份：系统文件选择 / 保存对话框
+tauri-plugin-dialog = "2"
 # 更新检查时比较多个更新源（R2 / GitHub Release）的版本号
 semver = "1"
 serde = { version = "1", features = ["derive"] }

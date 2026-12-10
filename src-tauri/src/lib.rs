@@ -1,4 +1,5 @@
 mod auto_update;
+mod backup;
 mod commands;
 mod http;
 mod login;
@@ -64,6 +65,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let store = AppStore::new(&app.handle().clone())?;
             let mcp_manager = mcp::McpManager::new(store.clone());
@@ -109,6 +111,8 @@ pub fn run() {
             commands::get_app_info,
             commands::open_data_dir,
             commands::open_external_url,
+            commands::export_backup,
+            commands::import_backup,
             commands::get_sync_config,
             commands::save_sync_config,
             commands::test_sync_connection,
