@@ -9,6 +9,7 @@ export type ProviderKind =
   | "bailian"
   | "hunyuan"
   | "mimo"
+  | "opencodego"
   | "minimax"
   | "siliconflow"
   | "stepfun"
@@ -41,7 +42,7 @@ export interface ProviderConfig {
   id: string;
   name: string;
   kind: ProviderKind;
-  planType?: "bss" | "tokenPlanTeam" | "tokenPlanPersonal" | "codingPlan" | null;
+  planType?: "bss" | "tokenPlanTeam" | "tokenPlanPersonal" | "codingPlan" | "go" | "goPlus" | "goTeams" | null;
   cliProfile?: string | null;
   enabled: boolean;
   baseUrl?: string | null;
@@ -115,6 +116,15 @@ export interface QuotaWindow {
   resetIn?: string | null;
 }
 
+/** 套餐内单个模型的美元额度上限（官方只给限额，不给按模型已用量） */
+export interface ModelQuota {
+  model: string;
+  modelId: string;
+  monthlyLimit: number;
+  fiveHourLimit: number;
+  weeklyLimit: number;
+}
+
 export interface UsageSnapshot {
   providerId: string;
   providerName: string;
@@ -135,6 +145,7 @@ export interface UsageSnapshot {
   days: DailyUsage[];
   models: ModelUsage[];
   quotas: QuotaWindow[];
+  modelQuotas: ModelQuota[];
   logs: RequestLog[];
   metrics: Metric[];
   apiKeys: ApiKeyInfo[];

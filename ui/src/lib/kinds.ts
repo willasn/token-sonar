@@ -63,6 +63,8 @@ export interface KindInfo {
   credentialType?: "api" | "system";
   plans?: { key: NonNullable<ProviderConfig["planType"]>; label: string }[];
   quotaOnly?: boolean;
+  /** 额度窗口只有百分比（无已用 / 总量），详情页不展示「已用 x / 上限 y」 */
+  percentQuota?: boolean;
   /** 额度窗口单位随模型不同（次数 / Token / 张），不使用 Credits 文案 */
   windowUnit?: boolean;
   cliUsage?: boolean;
@@ -219,9 +221,31 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     url: { label: "form.apiUrl", hint: "form.mimoUrlHint", placeholder: "https://api.xiaomimimo.com" },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "form.mimoApiHint" },
   },
+  opencodego: {
+    name: "kind.opencodego.name",
+    desc: "kind.opencodego.desc",
+    icon: "OC",
+    accent: "#111111",
+    chip: "chip-accent",
+    kindLabel: "providers.kindOpencodeGo",
+    detailLabel: "detail.kindOpencodeGo",
+    official: true,
+    region: "intl",
+    console: "https://opencode.ai/console/go",
+    url: { label: "form.apiUrl", hint: "form.opencodeGoUrlHint", placeholder: "https://opencode.ai" },
+    api: { label: "form.apiKey", placeholder: "sk-opencode-...", hint: "form.opencodeGoKeyHint" },
+    quotaOnly: true,
+    percentQuota: true,
+    plans: [
+      { key: "go", label: "plan.opencodeGo" },
+      { key: "goPlus", label: "plan.opencodeGoPlus" },
+      { key: "goTeams", label: "plan.opencodeGoTeams" },
+    ],
+    planHint: "plan.opencodeGoHint",
+    usageScope: "usage.opencodeGoScope",
+  },
   minimax: {
-    name: "kind.minimax.name",
-    desc: "kind.minimax.desc",
+    name: "kind.minimax.name",    desc: "kind.minimax.desc",
     icon: "MM",
     logo: "/logos/minimax.png",
     accent: "#e8542f",
@@ -406,7 +430,7 @@ export function providerInfo(provider: { kind: string; planType?: ProviderConfig
   return info.plans && provider.planType ? { ...info, ...PLAN_INFO[provider.planType] } : info;
 }
 
-export const KIND_ORDER: ProviderKind[] = ["deepseek", "newapi", "glm", "volcengine", "kimi", "bailian", "hunyuan", "mimo", "minimax", "siliconflow", "stepfun", "pangu", "ppio", "openai", "anthropic", "gemini", "xai"];
+export const KIND_ORDER: ProviderKind[] = ["deepseek", "newapi", "glm", "volcengine", "kimi", "bailian", "hunyuan", "mimo", "minimax", "siliconflow", "stepfun", "pangu", "ppio", "opencodego", "openai", "anthropic", "gemini", "xai"];
 
 /** 一级渠道类型的两个大类：国内 / 国际（按 KIND_INFO.region 自动归组） */
 export const KIND_GROUPS: { region: "cn" | "intl"; label: string; kinds: ProviderKind[] }[] = [
@@ -443,6 +467,7 @@ export const MODES_BY_KIND: Record<ProviderKind, AccessModeKey[]> = {
   bailian: ["api"],
   hunyuan: ["api"],
   mimo: ["api"],
+  opencodego: ["api"],
   minimax: ["api"],
   siliconflow: ["api"],
   stepfun: ["api"],
@@ -491,6 +516,13 @@ export const MODE_INFO: Record<string, Partial<Record<AccessModeKey, ModeInfo>>>
   mimo: {
     api: { label: "mode.api.label", desc: "mode.mimo.api.desc", gets: "mode.mimo.api.gets" },
   },
+  opencodego: {
+    api: {
+      label: "mode.api.label",
+      desc: "mode.opencodego.api.desc",
+      gets: "mode.opencodego.api.gets",
+    },
+  },
   minimax: {
     api: { label: "mode.api.label", desc: "mode.minimax.api.desc", gets: "mode.minimax.api.gets" },
   },
@@ -530,6 +562,7 @@ export const FILTERS = [
   { key: "bailian", label: "filter.bailian" },
   { key: "hunyuan", label: "filter.hunyuan" },
   { key: "mimo", label: "filter.mimo" },
+  { key: "opencodego", label: "filter.opencodego" },
   { key: "minimax", label: "filter.minimax" },
   { key: "siliconflow", label: "filter.siliconflow" },
   { key: "stepfun", label: "filter.stepfun" },

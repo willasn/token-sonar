@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 use super::util::{now_iso, pick_f64};
 use crate::http::Http;
 use crate::models::{
-    BailianPlan, Metric, ModelUsage, PeriodUsage, ProviderConfig, QuotaWindow, UsageSnapshot,
+    ProviderPlan, Metric, ModelUsage, PeriodUsage, ProviderConfig, QuotaWindow, UsageSnapshot,
 };
 
 const HOST: &str = "business.aliyuncs.com";
@@ -24,7 +24,7 @@ const TRAINING: &str = "sfm_training_public_cn";
 static NONCE: AtomicU64 = AtomicU64::new(0);
 
 fn credentials(cfg: &ProviderConfig) -> Result<(&str, &str), String> {
-    let endpoint = if cfg.plan_type == Some(BailianPlan::TokenPlanTeam) {
+    let endpoint = if cfg.plan_type == Some(ProviderPlan::TokenPlanTeam) {
         "https://modelstudio.cn-beijing.aliyuncs.com"
     } else {
         ENDPOINT
@@ -772,11 +772,14 @@ async fn fetch_plan(cfg: &ProviderConfig, http: &Http) -> UsageSnapshot {
 
 pub async fn fetch(cfg: &ProviderConfig, http: &Http) -> UsageSnapshot {
     match cfg.plan_type.unwrap_or_default() {
-        BailianPlan::TokenPlanTeam => return fetch_plan(cfg, http).await,
-        BailianPlan::TokenPlanPersonal | BailianPlan::CodingPlan => {
+        ProviderPlan::TokenPlanTeam => return fetch_plan(cfg, http).await,
+        ProviderPlan::TokenPlanPersonal | ProviderPlan::CodingPlan => {
             return cli::fetch(cfg).await;
         }
-        BailianPlan::Billing => {}
+        ProviderPlan::Billing
+        | ProviderPlan::OpencodeGo
+        | ProviderPlan::OpencodeGoPlus
+        | ProviderPlan::OpencodeGoTeams => {}
     }
     let mut snap = UsageSnapshot::empty(cfg);
     snap.fetched_at = now_iso();
@@ -860,7 +863,7 @@ pub async fn fetch(cfg: &ProviderConfig, http: &Http) -> UsageSnapshot {
 
 pub async fn probe(cfg: &ProviderConfig, http: &Http) -> Result<String, String> {
     match cfg.plan_type.unwrap_or_default() {
-        BailianPlan::TokenPlanTeam => {
+        ProviderPlan::TokenPlanTeam => {
             let snap = fetch_plan(cfg, http).await;
             return if snap.ok {
                 Ok(format!(
@@ -875,8 +878,11 @@ pub async fn probe(cfg: &ProviderConfig, http: &Http) -> Result<String, String> 
                     .unwrap_or_else(|| "Token Plan 额度读取失败".into()))
             };
         }
-        BailianPlan::TokenPlanPersonal | BailianPlan::CodingPlan => return cli::probe(cfg).await,
-        BailianPlan::Billing => {}
+        ProviderPlan::TokenPlanPersonal | ProviderPlan::CodingPlan => return cli::probe(cfg).await,
+        ProviderPlan::Billing
+        | ProviderPlan::OpencodeGo
+        | ProviderPlan::OpencodeGoPlus
+        | ProviderPlan::OpencodeGoTeams => {}
     }
     let (ak, sk) = credentials(cfg)?;
     let balance = call(http, ak, sk, "QueryAccountBalance", BTreeMap::new()).await;
@@ -1205,12 +1211,12 @@ mod tests {
     #[test]
     fn legacy_config_defaults_to_bss_and_plan_roundtrips() {
         let mut cfg = config();
-        assert_eq!(cfg.plan_type.unwrap_or_default(), BailianPlan::Billing);
+        assert_eq!(cfg.plan_type.unwrap_or_default(), ProviderPlan::Billing);
         for (plan, name) in [
-            (BailianPlan::Billing, "bss"),
-            (BailianPlan::TokenPlanTeam, "tokenPlanTeam"),
-            (BailianPlan::TokenPlanPersonal, "tokenPlanPersonal"),
-            (BailianPlan::CodingPlan, "codingPlan"),
+            (ProviderPlan::Billing, "bss"),
+            (ProviderPlan::TokenPlanTeam, "tokenPlanTeam"),
+            (ProviderPlan::TokenPlanPersonal, "tokenPlanPersonal"),
+            (ProviderPlan::CodingPlan, "codingPlan"),
         ] {
             cfg.plan_type = Some(plan);
             let value = serde_json::to_value(&cfg).unwrap();
@@ -1222,7 +1228,7 @@ mod tests {
                 Some(plan)
             );
         }
-        cfg.plan_type = Some(BailianPlan::TokenPlanTeam);
+        cfg.plan_type = Some(ProviderPlan::TokenPlanTeam);
         cfg.base_url = Some(PLAN_ENDPOINT.into());
         assert!(credentials(&cfg).is_ok());
         cfg.base_url = Some(ENDPOINT.into());
@@ -1232,7 +1238,7 @@ mod tests {
     #[tokio::test]
     async fn cli_plans_without_explicit_binding_never_claim_success() {
         let http = Http::new().unwrap();
-        for plan in [BailianPlan::TokenPlanPersonal, BailianPlan::CodingPlan] {
+        for plan in [ProviderPlan::TokenPlanPersonal, ProviderPlan::CodingPlan] {
             let mut cfg = config();
             cfg.plan_type = Some(plan);
             let snap = fetch(&cfg, &http).await;

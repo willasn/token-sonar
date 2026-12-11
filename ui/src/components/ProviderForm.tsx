@@ -135,6 +135,11 @@ function normalizeDraft(provider: ProviderConfig | null): ProviderConfig {
   if (keys.indexOf(accessMode) < 0) accessMode = modesOf(current.kind)[0].key;
   current.accessMode = accessMode;
   current.icon = kindInfo(current.kind).icon;
+  // 带套餐的渠道必须落到该渠道支持的档位，避免沿用上一个渠道的套餐值
+  const plans = kindInfo(current.kind).plans;
+  if (plans && !plans.some((p) => p.key === current.planType)) {
+    current.planType = plans[0].key;
+  }
   return current;
 }
 
@@ -222,7 +227,13 @@ function ProviderFormBody({ model }: { model: FormModel }) {
     // 国际厂商默认按 USD 展示，切回国内厂商时恢复 CNY
     const currency =
       nextInfo.region === "intl" ? "USD" : prevInfo.region === "intl" ? "CNY" : cur.currency || "CNY";
-    model.setDraft({ ...cur, kind: next, name, accent, baseUrl, accessMode, currency, icon: nextInfo.icon });
+    // 切换渠道后，当前套餐若不被新渠道支持则落到新渠道首个档位
+    const planType = nextInfo.plans
+      ? nextInfo.plans.some((p) => p.key === cur.planType)
+        ? cur.planType
+        : nextInfo.plans[0].key
+      : null;
+    model.setDraft({ ...cur, kind: next, name, accent, baseUrl, accessMode, currency, planType, icon: nextInfo.icon });
     model.setNote("");
   }
 
@@ -363,7 +374,7 @@ function ProviderFormBody({ model }: { model: FormModel }) {
 
         <div className="form-grid">
           {info.plans ? <Field label={t("plan.type")} wide hint={t(info.planHint || "")}>
-            <select className="select" value={d.planType || "bss"} onChange={(e) => {
+            <select className="select" value={d.planType || info.plans[0].key} onChange={(e) => {
               const planType = e.target.value as ProviderConfig["planType"];
               const nextInfo = providerInfo({ ...d, planType });
               setField({ planType, baseUrl: nextInfo.url.placeholder || "", cardView: nextInfo.quotaOnly ? "quota" : null });

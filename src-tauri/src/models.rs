@@ -33,6 +33,9 @@ pub enum ProviderKind {
     /// 小米 MiMo 开放平台（API Key 走官方账务 OpenAPI 读余额、日用量与日账单）
     #[serde(rename = "mimo")]
     Mimo,
+    /// OpenCode Go 编程订阅（个人 API Key 读取 5 小时 / 周 / 月额度与按模型限额）
+    #[serde(rename = "opencodego")]
+    OpencodeGo,
     /// MiniMax 开放平台（API Key 读取按量余额或 Token Plan / Coding Plan 额度）
     #[serde(rename = "minimax")]
     Minimax,
@@ -73,6 +76,7 @@ impl ProviderKind {
             ProviderKind::Bailian => "bailian",
             ProviderKind::Hunyuan => "hunyuan",
             ProviderKind::Mimo => "mimo",
+            ProviderKind::OpencodeGo => "opencodego",
             ProviderKind::Minimax => "minimax",
             ProviderKind::Siliconflow => "siliconflow",
             ProviderKind::Stepfun => "stepfun",
@@ -96,6 +100,7 @@ impl ProviderKind {
             ProviderKind::Bailian => "https://business.aliyuncs.com",
             ProviderKind::Hunyuan => "https://tokenhub.tencentcloudapi.com",
             ProviderKind::Mimo => "https://api.xiaomimimo.com",
+            ProviderKind::OpencodeGo => "https://opencode.ai",
             // 国内站；海外站改为 https://api.minimax.io
             ProviderKind::Minimax => "https://api.minimaxi.com",
             // 国内站；国际站改为 https://api.siliconflow.com
@@ -123,6 +128,7 @@ impl ProviderKind {
             ProviderKind::Bailian => "百炼 / 阿里云",
             ProviderKind::Hunyuan => "混元 / 腾讯云",
             ProviderKind::Mimo => "MiMo / 小米",
+            ProviderKind::OpencodeGo => "OpenCode Go",
             ProviderKind::Minimax => "MiniMax / 稀宇科技",
             ProviderKind::Siliconflow => "硅基流动 / SiliconFlow",
             ProviderKind::Stepfun => "阶跃星辰 / StepFun",
@@ -222,13 +228,22 @@ fn default_key_source() -> String {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum BailianPlan {
+pub enum ProviderPlan {
     #[default]
     #[serde(rename = "bss")]
     Billing,
     TokenPlanPersonal,
     TokenPlanTeam,
     CodingPlan,
+    /// OpenCode Go 个人档
+    #[serde(rename = "go")]
+    OpencodeGo,
+    /// OpenCode Go Plus
+    #[serde(rename = "goPlus")]
+    OpencodeGoPlus,
+    /// OpenCode Go Teams（按成员，额度比 Go 每模型多 $5）
+    #[serde(rename = "goTeams")]
+    OpencodeGoTeams,
 }
 
 /// 一个被监控的厂商 / 站点。
@@ -239,7 +254,7 @@ pub struct ProviderConfig {
     pub name: String,
     pub kind: ProviderKind,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub plan_type: Option<BailianPlan>,
+    pub plan_type: Option<ProviderPlan>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cli_profile: Option<String>,
     #[serde(default = "default_true")]
@@ -354,6 +369,12 @@ impl ProviderConfig {
             self.platform_token = None;
             return;
         }
+        if matches!(self.kind, ProviderKind::OpencodeGo) {
+            if self.plan_type.is_none() {
+                self.plan_type = Some(ProviderPlan::OpencodeGo);
+            }
+            self.currency = "USD".to_string();
+        }
         self.access_mode = Some(self.mode());
     }
 }
@@ -453,6 +474,24 @@ pub struct QuotaWindow {
     pub reset_in: Option<String>,
 }
 
+/// 一个模型在套餐内的美元额度上限（OpenCode Go 官方只给限额，不给按模型已用量）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelQuota {
+    pub model: String,
+    #[serde(default)]
+    pub model_id: String,
+    /// 月度美元额度
+    #[serde(default)]
+    pub monthly_limit: f64,
+    /// 5 小时窗口额度（月额度 × 20%）
+    #[serde(default)]
+    pub five_hour_limit: f64,
+    /// 每周窗口额度（月额度 × 50%）
+    #[serde(default)]
+    pub weekly_limit: f64,
+}
+
 /// 一次抓取的完整快照。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -503,6 +542,9 @@ pub struct UsageSnapshot {
     /// 套餐用量限额（滚动窗口），如火山方舟的近 5 小时 / 近一周 / 近一月用量
     #[serde(default)]
     pub quotas: Vec<QuotaWindow>,
+    /// 按模型额度上限（OpenCode Go 等按模型美元额度计费的套餐）
+    #[serde(default)]
+    pub model_quotas: Vec<ModelQuota>,
     #[serde(default)]
     pub logs: Vec<RequestLog>,
     #[serde(default)]
@@ -537,6 +579,7 @@ impl UsageSnapshot {
             days: vec![],
             models: vec![],
             quotas: vec![],
+            model_quotas: vec![],
             logs: vec![],
             metrics: vec![],
             api_keys: vec![],

@@ -362,6 +362,26 @@ const DEMO_PROVIDERS: ProviderConfig[] = [
     createdAt: "2026-10-02 10:00:00",
     updatedAt: "2026-10-02 10:00:00",
   },
+  {
+    id: "pv_demo_opencodego",
+    name: "OpenCode Go（演示）",
+    kind: "opencodego",
+    planType: "goPlus",
+    enabled: true,
+    baseUrl: "https://opencode.ai",
+    authType: "token",
+    accessMode: "api",
+    token: "sk-opencode-demo-key",
+    icon: "OC",
+    accent: "#111111",
+    currency: "USD",
+    quotaPerUnit: 500000,
+    displayInCurrency: true,
+    cardView: "quota",
+    notes: "演示数据：官方用量接口只返回百分比；按模型额度为官方月限额换算",
+    createdAt: "2026-12-01 10:00:00",
+    updatedAt: "2026-12-01 10:00:00",
+  },
 ];
 
 const DEMO_MODELS_DS = ["deepseek-chat", "deepseek-reasoner"];
@@ -416,6 +436,7 @@ function genSnapshot(p: ProviderConfig): UsageSnapshot {
         { label: "费用与请求数", value: "不可读取", hint: "无按量账单费用、全账户请求数、逐日用量或历史累计量；未知字段保持为空" },
       ],
       apiKeys: [],
+      modelQuotas: [],
       supportsUsageApi: true,
     };
   }
@@ -450,6 +471,7 @@ function genSnapshot(p: ProviderConfig): UsageSnapshot {
         { label: "账户类型", value: "预付费", hint: "prepaid 预付费 / postpaid 后付费（演示）" },
       ],
       apiKeys: [],
+      modelQuotas: [],
       supportsUsageApi: false,
     };
   }
@@ -480,6 +502,66 @@ function genSnapshot(p: ProviderConfig): UsageSnapshot {
         { label: "奖励金（CNY）", value: "30.00", hint: null },
         { label: "欠款总额（CNY）", value: "12.00", hint: "演示数据；欠款不计入账户余额" },
         { label: "数据口径", value: "华为云账户整体余额", hint: "盘古调用统计仅在 ModelArts Studio 控制台可见（演示）" },
+      ],
+      apiKeys: [],
+      modelQuotas: [],
+      supportsUsageApi: false,
+    };
+  }
+  if (p.kind === "opencodego") {
+    const plan =
+      p.planType === "go"
+        ? { factor: 1, label: "Go（$10/月）" }
+        : p.planType === "goTeams"
+          ? { factor: 1, label: "Go Teams（$20/人/月）" }
+          : { factor: 2, label: "Go Plus（$40/月）" };
+    const models = [
+      { model: "DeepSeek V4.1 Flash", modelId: "deepseek-v4.1-flash", monthly: 100 },
+      { model: "GLM-5.3", modelId: "glm-5.3", monthly: 200 },
+      { model: "Kimi K3.1 Pro", modelId: "kimi-k3.1-pro", monthly: 60 },
+      { model: "MiniMax M4", modelId: "minimax-m4", monthly: 15 },
+      { model: "Qwen3.7 Plus", modelId: "qwen3.7-plus", monthly: 60 },
+    ];
+    return {
+      providerId: p.id,
+      providerName: p.name,
+      kind: p.kind,
+      currency: "USD",
+      fetchedAt: nowStamp(),
+      ok: true,
+      error: null,
+      account: null,
+      balance: null,
+      balanceRaw: null,
+      granted: null,
+      used: null,
+      requestsTotal: null,
+      tokensTotal: null,
+      today: null,
+      month: null,
+      days: [],
+      models: [],
+      quotas: [
+        { label: "近 5 小时用量（演示）", used: 30, quota: 100, percent: 30, resetAt: "2026-12-11 15:00", resetIn: "3小时20分后重置" },
+        { label: "近一周用量（演示）", used: 100, quota: 100, percent: 100, resetAt: "2026-12-14 08:00", resetIn: "2天21小时后重置" },
+        { label: "近一月用量（演示）", used: 50, quota: 100, percent: 50, resetAt: "2026-12-15 12:29", resetIn: "4天5小时后重置" },
+      ],
+      modelQuotas: models.map((m) => {
+        const monthly = p.planType === "goTeams" ? m.monthly + 5 : m.monthly * plan.factor;
+        return {
+          model: m.model,
+          modelId: m.modelId,
+          monthlyLimit: Number(monthly.toFixed(2)),
+          fiveHourLimit: Number((monthly * 0.2).toFixed(2)),
+          weeklyLimit: Number((monthly * 0.5).toFixed(2)),
+        };
+      }),
+      logs: [],
+      metrics: [
+        { label: "套餐档位", value: plan.label, hint: "演示数据；接口不返回当前档位，按所选档位换算" },
+        { label: "用量数据来源", value: "OpenCode 官方接口", hint: "GET /inference/go/v1/usage" },
+        { label: "按模型额度数据来源", value: `${models.length} 个付费模型（演示）`, hint: "GET /inference/go/v1/models · go.monthly_usage" },
+        { label: "窗口状态", value: "已触发限流", hint: "近一周用量已用完；开启 Extra Usage 后将按余额继续（演示）" },
       ],
       apiKeys: [],
       supportsUsageApi: false,
@@ -525,6 +607,7 @@ function genSnapshot(p: ProviderConfig): UsageSnapshot {
           ]
         : [{ label: "套餐类型", value: "Token Plan", hint: "按 API Key 自动识别（演示）" }],
       apiKeys: [],
+      modelQuotas: [],
       supportsUsageApi: false,
     };
   }
@@ -619,6 +702,7 @@ function genSnapshot(p: ProviderConfig): UsageSnapshot {
     logs: [],
     metrics: [],
     apiKeys: [],
+    modelQuotas: [],
     supportsUsageApi: hasUsage,
   };
 

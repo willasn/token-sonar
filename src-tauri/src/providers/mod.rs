@@ -7,6 +7,7 @@ pub mod kimi;
 pub mod mimo;
 pub mod minimax;
 pub mod newapi;
+pub mod opencode_go;
 pub mod pangu;
 pub mod ppio;
 pub mod siliconflow;
@@ -30,6 +31,7 @@ pub async fn fetch_snapshot(cfg: &ProviderConfig, http: &Http) -> UsageSnapshot 
         ProviderKind::Bailian => bailian::fetch(cfg, http).await,
         ProviderKind::Hunyuan => hunyuan::fetch(cfg, http).await,
         ProviderKind::Mimo => mimo::fetch(cfg, http).await,
+        ProviderKind::OpencodeGo => opencode_go::fetch(cfg, http).await,
         ProviderKind::Minimax => minimax::fetch(cfg, http).await,
         ProviderKind::Siliconflow => siliconflow::fetch(cfg, http).await,
         ProviderKind::Stepfun => stepfun::fetch(cfg, http).await,
@@ -44,6 +46,7 @@ pub async fn fetch_snapshot(cfg: &ProviderConfig, http: &Http) -> UsageSnapshot 
         cfg.kind,
         ProviderKind::Bailian
             | ProviderKind::Hunyuan
+            | ProviderKind::OpencodeGo
             | ProviderKind::OpenAi
             | ProviderKind::Anthropic
             | ProviderKind::Gemini
@@ -67,6 +70,7 @@ pub async fn probe(cfg: &ProviderConfig) -> Result<String, String> {
         ProviderKind::Bailian => bailian::probe(cfg, &http).await,
         ProviderKind::Hunyuan => hunyuan::probe(cfg, &http).await,
         ProviderKind::Mimo => mimo::probe(cfg, &http).await,
+        ProviderKind::OpencodeGo => opencode_go::probe(cfg, &http).await,
         ProviderKind::Minimax => minimax::probe(cfg, &http).await,
         ProviderKind::Siliconflow => siliconflow::probe(cfg, &http).await,
         ProviderKind::Stepfun => stepfun::probe(cfg, &http).await,

@@ -201,7 +201,7 @@ export function Detail() {
           <div className="quota-pct">
             {pct.toFixed(2)} <span className="unit">%</span>
           </div>
-          {quotaOnly ? <div className="sub">{t(info.windowUnit ? "plan.windowUsage" : info.cliUsage ? "plan.quotaUsage" : "plan.creditsUsage", { used: q.used.toLocaleString(undefined, { maximumFractionDigits: 8 }), total: q.quota.toLocaleString(undefined, { maximumFractionDigits: 8 }), remaining: (q.quota - q.used).toLocaleString(undefined, { maximumFractionDigits: 8 }) })}</div> : null}
+          {quotaOnly && !info.percentQuota ? <div className="sub">{t(info.windowUnit ? "plan.windowUsage" : info.cliUsage ? "plan.quotaUsage" : "plan.creditsUsage", { used: q.used.toLocaleString(undefined, { maximumFractionDigits: 8 }), total: q.quota.toLocaleString(undefined, { maximumFractionDigits: 8 }), remaining: (q.quota - q.used).toLocaleString(undefined, { maximumFractionDigits: 8 }) })}</div> : null}
           <div className="bar">
             <i style={{ width: pct.toFixed(2) + "%" }} />
           </div>
@@ -213,6 +213,41 @@ export function Detail() {
         </div>
       );
     });
+  }
+
+  function modelQuotaTable(): ReactNode {
+    const list = (snap && snap.modelQuotas) || [];
+    if (!list.length) return null;
+    return (
+      <div className="card" style={{ marginTop: 16 }}>
+        <div className="card-head">
+          <h3>{t("detail.modelQuotas")}</h3>
+          <span className="sub">{t("detail.modelQuotasSub", { n: list.length })}</span>
+        </div>
+        <div className="table-wrap" style={{ border: "none", borderRadius: 0 }}>
+          <table className="data">
+            <thead>
+              <tr>
+                <th>{t("detail.th.model")}</th>
+                <th className="num">{t("detail.th.monthLimit")}</th>
+                <th className="num">{t("detail.th.fiveHourLimit")}</th>
+                <th className="num">{t("detail.th.weeklyLimit")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((q, i) => (
+                <tr key={q.modelId || q.model || i}>
+                  <td className="model-cell" title={q.modelId || undefined}>{q.model}</td>
+                  <td className="num">{money(q.monthlyLimit)}</td>
+                  <td className="num">{money(q.fiveHourLimit)}</td>
+                  <td className="num">{money(q.weeklyLimit)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
   }
 
   function modelTable(): ReactNode {
@@ -650,6 +685,7 @@ export function Detail() {
         </div>
       </div>
 
+      {modelQuotaTable()}
       {modelTable()}
       {snap && snap.logs && snap.logs.length ? logTable() : null}
       {apiKeysSection()}

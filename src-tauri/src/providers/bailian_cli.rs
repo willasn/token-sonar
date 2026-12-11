@@ -6,7 +6,7 @@ use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::Command;
 
-use crate::models::{BailianPlan, Metric, ProviderConfig, QuotaWindow, UsageSnapshot};
+use crate::models::{ProviderPlan, Metric, ProviderConfig, QuotaWindow, UsageSnapshot};
 use crate::providers::util::now_iso;
 
 const LIMIT: usize = 256 * 1024;
@@ -241,7 +241,7 @@ pub async fn fetch(cfg: &ProviderConfig) -> UsageSnapshot {
             "账号绑定",
             format!("CLI Profile: {name}；仅该 Profile 的控制台账号（非 API Key 所属账号验证）"),
         );
-        if cfg.plan_type == Some(BailianPlan::CodingPlan) {
+        if cfg.plan_type == Some(ProviderPlan::CodingPlan) {
             metric(
                 &mut snap,
                 "数据范围",

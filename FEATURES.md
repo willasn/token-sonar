@@ -113,6 +113,7 @@
 | **阶跃星辰 StepFun** | `api` | 开放平台 API Key | 国内 `https://api.stepfun.com`（默认，CNY）；国际 `https://api.stepfun.ai`（USD），可改 | 官方账户接口 `GET /v1/accounts`：可用余额（`balance`）、累计充值（`total_cash_balance`）、累计赠送（`total_voucher_balance`）、账户类型（`prepaid` / `postpaid`）；不提供逐日用量、模型统计或 API Key 列表（无登录授权方式） |
 | **华为云盘古 Pangu** | `api` | 华为云 Access Key ID + Secret Access Key（AK/SK，非盘古 API Key） | 固定 `https://bss.myhuaweicloud.com`（华为云费用中心，非盘古推理 Base URL） | `GET /v2/accounts/customer-accounts/balances`（SDK-HMAC-SHA256 签名）：华为云账户整体余额分项（余额 / 信用 / 奖励金 / 保证金）与欠款总额；盘古调用统计仅 ModelArts Studio 控制台可见，公开接口不提供逐日用量、Token 或模型统计 |
 | **PPIO 派欧云** | `api` | PPIO API Key | 默认 `https://api.ppio.com`（管理接口，可改；推理地址为 `https://api.ppinfra.com/v3/openai`） | `GET /openapi/v1/billing/balance/detail`：可用余额、现金、信用额度、欠费；`GET /openapi/v1/billing/bill/list?cycleType=Day&productCategory=llm`：近 30 天按日 / 按模型的 LLM Token、请求数与费用（不含 GPU / 存储 / 生成类 API） |
+| **OpenCode Go**（国际） | `api` | OpenCode 控制台个人 API Key（`sk-opencode-…`，或需被 Go 覆盖的服务账号 Key） | 固定 `https://opencode.ai` | `GET /inference/go/v1/usage`（Bearer）：5 小时 `rolling` / 每周 / 每月三个共享窗口的使用率与重置时间；`GET /inference/go/v1/models`：各付费模型 `go.monthly_usage`（Go / Go Plus / Go Teams 三档月度美元额度，5 小时 20%、每周 50%）。官方只返回百分比，不提供已用美元、按模型实际用量或调用次数 |
 | **OpenAI**（国际） | `api` | OpenAI API Key | 默认 `https://api.openai.com`，可改 | 仅校验 Key：`GET /v1/models`；官方未开放账户余额 / 逐日用量公开接口，账单与用量请在官方后台查看 |
 | **Anthropic / Claude**（国际） | `api` | Anthropic API Key | 默认 `https://api.anthropic.com`，可改 | 仅校验 Key：`GET /v1/models`（`x-api-key` + `anthropic-version`）；用量请到官方后台查看 |
 | **Google / Gemini**（国际） | `api` | Google AI Studio API Key | 默认 `https://generativelanguage.googleapis.com`，可改 | 仅校验 Key：`GET /v1beta/models?key=…`；用量请到官方后台查看 |
@@ -139,6 +140,9 @@ New API 已移除「登录授权」链路，历史登录型配置会被 `normali
   - 阿里云百炼 `api`：套餐下拉区分默认 BSS、Token Plan 团队 / 个人、Coding Plan；BSS 与团队使用 **阿里云 AccessKey ID + AccessKey Secret**，非百炼 API Key。BSS 固定中国站，只读权限最小集为 `bssapi:DescribeInstanceBill` 与 `bss:DescribeAcccount`，`Resource: "*"`（`Acccount` 为官方拼写）；团队固定北京 ModelStudio 管控面，权限为 `AliyunTokenPlanReadOnlyAccess`。个人 / Coding 可保存可选 API Key，但测试和刷新明确返回未接入，不发送推理请求。
   - 火山方舟 `api`：**Access Key ID + Secret Access Key** 两个字段，火山引擎控制台「API 访问密钥」创建；
     只保存本机，密钥需具备费用中心（billing）与方舟（ark）的只读权限（方舟管控面只认 AK/SK 签名，不支持方舟 API Key）
+  - OpenCode Go `api`：**个人 API Key**（`sk-opencode-` 开头），在 OpenCode 控制台创建，
+    仅保存本机；需工作区已订阅 Go / Go Plus / Go Teams。套餐下拉选择实际档位（接口不返回档位），
+    用于换算按模型美元额度；「测试连接」调用一次 `/inference/go/v1/usage`，无订阅时返回 403 提示
   - 小米 MiMo `api`：**API Key**（`sk-`），在控制台「API Keys」页面创建，仅保存本机；
     官方账务查询 OpenAPI 读余额、日用量与日账单；「测试连接」调用一次 `/v1/platform/balance`
   - MiniMax `api`：**API Key**，填开放平台 Key 即可（无需 GroupId / AK/SK）；按量付费 Key 读钱包余额，
