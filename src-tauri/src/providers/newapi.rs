@@ -13,7 +13,8 @@ use serde_json::Value;
 
 use crate::http::Http;
 use crate::models::{
-    DailyUsage, Metric, ModelUsage, PeriodUsage, ProviderConfig, RequestLog, UsageSnapshot,
+    ApiKeyInfo, DailyUsage, Metric, ModelUsage, PeriodUsage, ProviderConfig, RequestLog,
+    UsageSnapshot,
 };
 use crate::providers::util::*;
 
@@ -305,6 +306,14 @@ async fn fetch_by_key(cfg: &ProviderConfig, http: &Http, days: usize) -> UsageSn
         apply_records(&mut snap, http, &base, bearer, &extra, &candidates, rate).await;
     }
     apply_dashboard_metrics(&mut snap, rpm, tpm);
+    snap.api_keys = fetch_tokens_with(http, &base, &mut session, false).await;
+    if !snap.api_keys.is_empty() {
+        snap.metrics.push(Metric {
+            label: "API Keys".to_string(),
+            value: format!("{} 个", snap.api_keys.len()),
+            hint: None,
+        });
+    }
     snap.month = month_period(&snap.days);
 
     snap.ok = snap.error.is_none();
@@ -901,9 +910,141 @@ pub async fn chat(
 }
 
 /// 读取中转站 `/v1/models` 的可用模型列表。
+///
+/// 模型转发只认站点「令牌」页生成的 `sk-` 令牌，访问令牌不能直接调用，
+/// 所以先用访问令牌拉站点令牌列表，再拿令牌逐个探测；都失败时回退到
+/// 账号里填写的 Key（兼容直接把站点令牌当访问令牌填写的账号）。
 pub async fn list_models(cfg: &ProviderConfig, http: &Http) -> Vec<String> {
+    let mut session = match login(cfg) {
+        Ok(s) => s,
+        Err(_) => return Vec::new(),
+    };
+    let base = match base_url(cfg) {
+        Ok(b) => b,
+        Err(_) => return Vec::new(),
+    };
+    for key in token_secrets(http, &base, &mut session).await {
+        let models = fetch_model_ids(http, &base, &key, "/v1/models").await;
+        if !models.is_empty() {
+            return models;
+        }
+    }
     match api_token(cfg) {
-        Ok(key) => fetch_model_ids(http, &api_base(cfg), &key, "/v1/models").await,
+        Ok(key) => fetch_model_ids(http, &base, &key, "/v1/models").await,
         Err(_) => Vec::new(),
     }
+}
+
+/// 供「复制连接信息」使用：读出站点令牌的完整 `sk-` Key（不落盘）。
+pub async fn fetch_tokens(cfg: &ProviderConfig, http: &Http) -> Vec<ApiKeyInfo> {
+    let mut session = match login(cfg) {
+        Ok(s) => s,
+        Err(_) => return Vec::new(),
+    };
+    let base = match base_url(cfg) {
+        Ok(b) => b,
+        Err(_) => return Vec::new(),
+    };
+    fetch_tokens_with(http, &base, &mut session, true).await
+}
+
+/// 站点令牌列表；`with_secret` 为 true 时带完整 Key，否则只留脱敏值（快照用）。
+async fn fetch_tokens_with(
+    http: &Http,
+    base: &str,
+    session: &mut Session,
+    with_secret: bool,
+) -> Vec<ApiKeyInfo> {
+    // `/api/token` 与 `/api/user/self` 走同一套用户级鉴权，先确保拿到 New-Api-User
+    if session.uid.is_none() {
+        let _ = fetch_self(http, base, session).await;
+    }
+    match token_list(http, base, session).await {
+        Ok(v) => parse_tokens(&v, with_secret),
+        Err(e) => {
+            if session.uid.is_none() && needs_user_id(&e) {
+                if let Some(uid) = resolve_uid(http, base, session).await {
+                    session.uid = Some(uid);
+                    if let Ok(v) = token_list(http, base, session).await {
+                        return parse_tokens(&v, with_secret);
+                    }
+                }
+            }
+            Vec::new()
+        }
+    }
+}
+
+async fn token_list(http: &Http, base: &str, s: &Session) -> Result<Value, String> {
+    let url = crate::http::join_url(base, "/api/token/?p=0&size=100");
+    let v = http
+        .get_json_h(&url, s.token.as_deref(), None, &s.extra())
+        .await?;
+    ensure_ok(&v)?;
+    Ok(v)
+}
+
+/// 模型探测用的完整令牌：优先启用状态的，跳过已禁用 / 已过期。
+async fn token_secrets(http: &Http, base: &str, session: &mut Session) -> Vec<String> {
+    fetch_tokens_with(http, base, session, true)
+        .await
+        .into_iter()
+        .filter(|k| !matches!(k.status.as_deref(), Some("disabled") | Some("expired")))
+        .filter_map(|k| k.secret)
+        .collect()
+}
+
+fn parse_tokens(v: &Value, with_secret: bool) -> Vec<ApiKeyInfo> {
+    let data = v.get("data").unwrap_or(v);
+    let list = data
+        .get("items")
+        .and_then(|d| d.as_array())
+        .or_else(|| data.as_array());
+    let mut out = Vec::new();
+    for item in list.into_iter().flatten() {
+        let raw = pick_string(item, &["key"]).unwrap_or_default().trim().to_string();
+        if raw.is_empty() {
+            continue;
+        }
+        // 站点令牌在库里通常不带前缀，调用模型时需补 `sk-`
+        let key = if raw.starts_with("sk-") {
+            raw
+        } else {
+            format!("sk-{raw}")
+        };
+        let name = pick_string(item, &["name"]).unwrap_or_default().trim().to_string();
+        let masked = if key.len() > 8 {
+            format!("{}****{}", &key[..3], &key[key.len() - 4..])
+        } else {
+            "****".to_string()
+        };
+        let id = pick_string(item, &["id"]).unwrap_or_default();
+        out.push(ApiKeyInfo {
+            id: format!("token_{id}"),
+            name: if name.is_empty() {
+                "站点令牌".to_string()
+            } else {
+                name
+            },
+            key_type: Some("api".to_string()),
+            masked: Some(masked),
+            secret: if with_secret { Some(key) } else { None },
+            created_at: pick_f64(item, &["created_time"]).map(|n| format!("{}", n as i64)),
+            last_used_at: pick_f64(item, &["accessed_time"])
+                .filter(|n| *n > 0.0)
+                .map(|n| format!("{}", n as i64)),
+            status: pick_f64(item, &["status"]).map(|n| {
+                match n as i64 {
+                    1 => "enabled",
+                    2 => "disabled",
+                    3 => "expired",
+                    4 => "exhausted",
+                    _ => "unknown",
+                }
+                .to_string()
+            }),
+            source: "api".to_string(),
+        });
+    }
+    out
 }

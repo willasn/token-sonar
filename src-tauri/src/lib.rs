@@ -119,6 +119,7 @@ pub fn run() {
             commands::pull_remote_backup,
             commands::sync_to_repo,
             commands::list_provider_models,
+            commands::list_provider_tokens,
             commands::speed_test,
             auto_update::auto_update_check,
             auto_update::auto_update_install,

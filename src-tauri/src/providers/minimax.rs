@@ -19,7 +19,9 @@ use serde_json::Value;
 
 use crate::http::Http;
 use crate::models::{Metric, ProviderConfig, QuotaWindow, UsageSnapshot};
-use crate::providers::util::{api_base, now_iso, pick, pick_f64, pick_string};
+use crate::providers::util::{
+    api_base, api_token, fetch_model_ids, now_iso, pick, pick_f64, pick_string,
+};
 
 const CN_HOST: &str = "api.minimaxi.com";
 const INTL_HOST: &str = "api.minimax.io";
@@ -506,6 +508,20 @@ pub async fn probe(cfg: &ProviderConfig, http: &Http) -> Result<String, String> 
             Err(balance_err) => Err(format!("{}；余额接口：{}", plan_err, balance_err)),
         },
     }
+}
+
+/// 读取 OpenAI 兼容的 `/v1/models`（失败返回空）。
+pub async fn list_models(cfg: &ProviderConfig, http: &Http) -> Vec<String> {
+    let Ok(key) = api_token(cfg) else {
+        return Vec::new();
+    };
+    let base = api_base(cfg);
+    let path = if base.ends_with("/v1") {
+        "/models"
+    } else {
+        "/v1/models"
+    };
+    fetch_model_ids(http, &base, &key, path).await
 }
 
 #[cfg(test)]

@@ -1102,8 +1102,31 @@ export async function mockInvoke(cmd: string, args: Record<string, any>): Promis
         newapi: ["gpt-4o-mini", "claude-3-5-sonnet"],
         glm: ["glm-4-flash", "glm-4-plus"],
         kimi: ["moonshot-v1-8k", "kimi-k2-0905-preview"],
+        mimo: ["mimo-7b-rl"],
+        minimax: ["MiniMax-M2"],
+        siliconflow: ["deepseek-ai/DeepSeek-V3"],
+        stepfun: ["step-2-16k"],
+        ppio: ["deepseek/deepseek-v3"],
+        opencodego: ["opencode-go"],
       };
       return DEMO_MODELS[p.kind] || [];
+    }
+    case "list_provider_tokens": {
+      await delay(250);
+      const p = db.providers.find((x) => x.id === args.providerId);
+      if (!p) throw new Error("未找到该账号");
+      if (p.kind !== "newapi") return [];
+      return [
+        {
+          id: "token_101",
+          name: "演示站点令牌",
+          keyType: "api",
+          masked: "sk-****0101",
+          secret: "sk-demo-relay-0000000101",
+          createdAt: "1760000000",
+          source: "api",
+        },
+      ];
     }
     case "speed_test": {
       // 演示模式：模拟流式耗时，不发起真实请求

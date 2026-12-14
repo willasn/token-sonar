@@ -8,7 +8,9 @@ use serde_json::Value;
 
 use crate::http::Http;
 use crate::models::{Metric, ProviderConfig, UsageSnapshot};
-use crate::providers::util::{api_base, now_iso, pick_f64, pick_string};
+use crate::providers::util::{
+    api_base, api_token, fetch_model_ids, now_iso, pick_f64, pick_string,
+};
 
 fn accounts_url(cfg: &ProviderConfig) -> String {
     let base = api_base(cfg);
@@ -113,6 +115,20 @@ pub async fn probe(cfg: &ProviderConfig, http: &Http) -> Result<String, String> 
         currency(cfg),
         account.balance
     ))
+}
+
+/// 读取 OpenAI 兼容的 `/v1/models`（失败返回空）。
+pub async fn list_models(cfg: &ProviderConfig, http: &Http) -> Vec<String> {
+    let Ok(key) = api_token(cfg) else {
+        return Vec::new();
+    };
+    let base = api_base(cfg);
+    let path = if base.ends_with("/v1") {
+        "/models"
+    } else {
+        "/v1/models"
+    };
+    fetch_model_ids(http, &base, &key, path).await
 }
 
 #[cfg(test)]

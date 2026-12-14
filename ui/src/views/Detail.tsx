@@ -14,6 +14,7 @@ import { fmt } from "../lib/format";
 import { AreaChart } from "../components/charts";
 import { useStore, type Metric } from "../state/store";
 import { useUi } from "../components/ui";
+import { CopyConnection } from "../components/CopyConnection";
 import { useShell } from "../App";
 import { providerInfo, billingTokens, usageValue, credentialType, MODE_INFO, type AccessModeKey } from "../lib/kinds";
 import type { ApiKeyInfo, ProviderConfig } from "../types";
@@ -150,6 +151,14 @@ export function Detail() {
     } catch (e) {
       toast(errMsg(e), "error");
     }
+  }
+
+  function openCopyInfo() {
+    openModal({
+      title: t("copy.titleWith", { name: p.name }),
+      body: <CopyConnection provider={p} />,
+      compact: true,
+    });
   }
 
   const statCard = (icon: string, label: string, value: ReactNode, foot: ReactNode) => (
@@ -580,6 +589,10 @@ export function Detail() {
                   {t("common.refresh")}
                 </>
               )}
+            </button>
+            <button className="btn" onClick={openCopyInfo}>
+              <Icon name="copy" />
+              {t("providers.act.copy")}
             </button>
             <button className="btn" onClick={() => openProviderForm(p)}>
               <Icon name="edit" />

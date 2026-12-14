@@ -11,6 +11,7 @@ import { useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { useStore } from "../state/store";
 import { useShell } from "../App";
 import { useUi } from "../components/ui";
+import { CopyConnection } from "../components/CopyConnection";
 import { Sparkline } from "../components/charts";
 import { Icon, KindLogo } from "../lib/icons";
 import { fmt } from "../lib/format";
@@ -45,7 +46,7 @@ function errMsg(e: unknown): string {
 
 /* ------------------------------ 类型 ------------------------------ */
 
-type ItemAct = "refresh" | "toggle" | "edit" | "delete" | "console" | "cardView";
+type ItemAct = "refresh" | "toggle" | "edit" | "delete" | "console" | "cardView" | "copy";
 interface ItemOpts {
   url?: string;
   view?: "metrics" | "quota";
@@ -254,6 +255,16 @@ function ActButtons({
       </button>
       <button
         className="btn btn-icon btn-ghost"
+        title={t("providers.act.copy")}
+        onClick={(e) => {
+          e.stopPropagation();
+          onAction("copy");
+        }}
+      >
+        <Icon name="copy" />
+      </button>
+      <button
+        className="btn btn-icon btn-ghost"
         title={t("common.edit")}
         onClick={(e) => {
           e.stopPropagation();
@@ -456,7 +467,7 @@ export function Providers() {
     navigate,
   } = useStore();
   const { openProviderForm } = useShell();
-  const { toast, confirm } = useUi();
+  const { toast, confirm, openModal } = useUi();
 
   const [refreshingId, setRefreshingId] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -514,6 +525,14 @@ export function Providers() {
     }
   }
 
+  function openCopyInfo(p: ProviderConfig) {
+    openModal({
+      title: t("copy.titleWith", { name: p.name }),
+      body: <CopyConnection provider={p} />,
+      compact: true,
+    });
+  }
+
   function handleAction(act: ItemAct, p: ProviderConfig, opts?: ItemOpts) {
     switch (act) {
       case "refresh":
@@ -521,6 +540,9 @@ export function Providers() {
         break;
       case "toggle":
         void toggleEnabled(p).catch((e) => toast(errMsg(e), "error"));
+        break;
+      case "copy":
+        openCopyInfo(p);
         break;
       case "edit":
         openProviderForm(p);

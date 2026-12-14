@@ -28,6 +28,7 @@ const COMMANDS: &[&str] = &[
     "pull_remote_backup",
     "sync_to_repo",
     "list_provider_models",
+    "list_provider_tokens",
     "speed_test",
     "auto_update_check",
     "auto_update_install",

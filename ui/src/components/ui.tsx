@@ -30,6 +30,8 @@ export interface ModalOptions {
   /** 追加到 .modal-body 上的 class（供分栏等自定义布局使用） */
   bodyClass?: string;
   wide?: boolean;
+  /** 更轻的弹层：头部与内容区上下留白更小，且不显示空 footer */
+  compact?: boolean;
   footNote?: ReactNode;
   buttons?: ModalButton[];
   dismissible?: boolean;
@@ -152,7 +154,13 @@ export function UiProvider({ children }: { children: ReactNode }) {
                 if (modal.dismissible !== false) closeModal();
               }}
             />
-            <div className={"modal" + (modal.wide ? " is-wide" : "")}>
+            <div
+              className={
+                "modal" +
+                (modal.wide ? " is-wide" : "") +
+                (modal.compact ? " is-compact" : "")
+              }
+            >
               <div className="modal-head">
                 <div>
                   <h3>{modal.title}</h3>
@@ -163,15 +171,17 @@ export function UiProvider({ children }: { children: ReactNode }) {
                 </button>
               </div>
               <div className={"modal-body" + (modal.bodyClass ? " " + modal.bodyClass : "")}>{modal.body}</div>
-              <div className="modal-foot">
-                {modal.footNote}
-                <div className="spacer" />
-                {(modal.buttons || []).map((b, i) => (
-                  <button key={i} className={"btn " + (b.kind || "")} onClick={() => b.onClick && b.onClick()}>
-                    {b.label}
-                  </button>
-                ))}
-              </div>
+              {(modal.buttons?.length || modal.footNote) && (
+                <div className="modal-foot">
+                  {modal.footNote}
+                  <div className="spacer" />
+                  {(modal.buttons || []).map((b, i) => (
+                    <button key={i} className={"btn " + (b.kind || "")} onClick={() => b.onClick && b.onClick()}>
+                      {b.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </>
         )}

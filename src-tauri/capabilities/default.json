@@ -36,6 +36,7 @@
     "allow-pull-remote-backup",
     "allow-sync-to-repo",
     "allow-list-provider-models",
+    "allow-list-provider-tokens",
     "allow-speed-test",
     "allow-auto-update-check",
     "allow-auto-update-install",

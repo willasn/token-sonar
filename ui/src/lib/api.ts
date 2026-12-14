@@ -7,6 +7,7 @@ import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen as tauriListen } from "@tauri-apps/api/event";
 import { mockInvoke } from "./mock";
 import type {
+  ApiKeyInfo,
   AppInfo,
   AppSettings,
   BackupExportResult,
@@ -104,6 +105,8 @@ export const api = {
   /* ---------------------------- 大模型测速 ---------------------------- */
   listProviderModels: (providerId: string) =>
     invoke<string[]>("list_provider_models", { providerId }),
+  listProviderTokens: (providerId: string) =>
+    invoke<ApiKeyInfo[]>("list_provider_tokens", { providerId }),
   speedTest: (opts: {
     providerId?: string | null;
     baseUrl?: string | null;

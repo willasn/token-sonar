@@ -21,7 +21,8 @@ use crate::http::Http;
 use crate::models::{DailyUsage, Metric, ModelUsage, ProviderConfig, UsageSnapshot};
 use crate::providers::newapi::{month_period, today_period};
 use crate::providers::util::{
-    api_base, now_iso, pick, pick_f64, pick_string, to_f64, ts_to_date, unixtime_days_ago,
+    api_base, api_token, fetch_model_ids, now_iso, pick, pick_f64, pick_string, to_f64, ts_to_date,
+    unixtime_days_ago,
 };
 
 const BALANCE_PATH: &str = "/openapi/v1/billing/balance/detail";
@@ -254,6 +255,14 @@ pub async fn probe(cfg: &ProviderConfig, http: &Http) -> Result<String, String> 
         "连接成功，账户可用余额 CNY {:.2}",
         balance.available
     ))
+}
+
+/// 读取 PPIO 推理站点的模型列表（管理接口域名与推理域名不同）。
+pub async fn list_models(cfg: &ProviderConfig, http: &Http) -> Vec<String> {
+    let Ok(key) = api_token(cfg) else {
+        return Vec::new();
+    };
+    fetch_model_ids(http, "https://api.ppinfra.com/v3/openai", &key, "/models").await
 }
 
 #[cfg(test)]

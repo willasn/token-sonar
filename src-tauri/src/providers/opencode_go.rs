@@ -250,6 +250,14 @@ pub async fn probe(cfg: &ProviderConfig, http: &Http) -> Result<String, String> 
     Ok("连接成功，OpenCode Go 订阅有效（5 小时 / 周 / 月额度可读）".to_string())
 }
 
+/// 读取 OpenCode Go 的 OpenAI 兼容模型列表（失败返回空）。
+pub async fn list_models(cfg: &ProviderConfig, http: &Http) -> Vec<String> {
+    let Ok(key) = token(cfg) else {
+        return Vec::new();
+    };
+    fetch_model_ids(http, ORIGIN, key, "/zen/go/v1/models").await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

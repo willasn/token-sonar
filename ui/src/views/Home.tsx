@@ -4,10 +4,11 @@ import { BrandMark, Icon } from "../lib/icons";
 import { useT } from "../lib/i18n";
 import { fmt } from "../lib/format";
 import { openExternal } from "../lib/api";
-import { CREDENTIAL_INFO, credentialType, providerInfo } from "../lib/kinds";
+import { CREDENTIAL_INFO, providerCredentialType, providerInfo } from "../lib/kinds";
 import { useStore } from "../state/store";
 import { useShell } from "../App";
 import { useUi } from "../components/ui";
+import { CopyConnection } from "../components/CopyConnection";
 import type { ProviderConfig, UsageSnapshot } from "../types";
 
 interface RowMetric {
@@ -100,7 +101,7 @@ export function Home() {
   const { state, aggregate, refreshAll, refreshOne, reorderProviders, toggleEnabled, removeProvider, navigate } =
     useStore();
   const { openProviderForm } = useShell();
-  const { toast, confirm } = useUi();
+  const { toast, confirm, openModal } = useUi();
   const t = useT();
 
   const [menu, setMenu] = useState<{ id: string; top: number; left: number } | null>(null);
@@ -112,7 +113,7 @@ export function Home() {
   const suppressRef = useRef(0);
 
   const MENU_W = 150;
-  const MENU_H = 165;
+  const MENU_H = 205;
 
   const toggleMenu = (e: MouseEvent<HTMLElement>, id: string) => {
     e.stopPropagation();
@@ -144,6 +145,15 @@ export function Home() {
   const rows = state.providers.map((p) => ({ provider: p, snap: state.snapshots[p.id] || null }));
 
   const balanceText = fmt.money(aggregate.balance, aggregate.currency);
+
+  const doCopy = (p: ProviderConfig) => {
+    setMenu(null);
+    openModal({
+      title: t("copy.titleWith", { name: p.name }),
+      body: <CopyConnection provider={p} />,
+      compact: true,
+    });
+  };
 
   const doRefresh = async (p: ProviderConfig) => {
     setMenu(null);
@@ -323,7 +333,7 @@ export function Home() {
         <div className={"home-list" + (dragIds ? " is-reordering" : "")} onScroll={() => setMenu(null)}>
           {orderedRows.map(({ provider: p, snap }) => {
             const info = providerInfo(p);
-            const cred = credentialType(info);
+            const cred = providerCredentialType(p, info);
             const metrics = rowMetrics(p, snap, (k) => t(k));
             const off = p.enabled === false;
             const err = !off && snap && snap.error;
@@ -430,6 +440,16 @@ export function Home() {
                       >
                         <Icon name="power" />
                         {off ? t("providers.act.enable") : t("providers.act.disable")}
+                      </button>
+                      <button
+                        role="menuitem"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          doCopy(p);
+                        }}
+                      >
+                        <Icon name="copy" />
+                        {t("providers.act.copy")}
                       </button>
                       <button
                         role="menuitem"

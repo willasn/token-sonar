@@ -432,6 +432,20 @@ pub async fn probe(cfg: &ProviderConfig, http: &Http) -> Result<String, String> 
     Ok(format!("连接成功，账户总可用余额 {currency} {total:.2}"))
 }
 
+/// 读取 OpenAI 兼容的 `/v1/models`（失败返回空，由前端回落到手动输入）。
+pub async fn list_models(cfg: &ProviderConfig, http: &Http) -> Vec<String> {
+    let Ok(key) = api_token(cfg) else {
+        return Vec::new();
+    };
+    let base = api_base(cfg);
+    let path = if base.ends_with("/v1") {
+        "/models"
+    } else {
+        "/v1/models"
+    };
+    fetch_model_ids(http, &base, &key, path).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

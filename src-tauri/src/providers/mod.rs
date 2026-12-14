@@ -16,7 +16,7 @@ pub mod util;
 pub mod volcengine;
 
 use crate::http::Http;
-use crate::models::{ProviderConfig, ProviderKind, UsageSnapshot};
+use crate::models::{ApiKeyInfo, ProviderConfig, ProviderKind, UsageSnapshot};
 
 /// 统计窗口（天）
 pub const WINDOW_DAYS: usize = 30;
@@ -87,14 +87,6 @@ pub async fn probe(cfg: &ProviderConfig) -> Result<String, String> {
 // 调用大模型（价格智能获取等场景）
 // ---------------------------------------------------------------------------
 
-/// 是否支持调用该渠道的对话模型（仅 OpenAI 兼容厂商）。
-pub fn supports_chat(kind: ProviderKind) -> bool {
-    matches!(
-        kind,
-        ProviderKind::DeepSeek | ProviderKind::NewApi | ProviderKind::Glm | ProviderKind::Kimi
-    )
-}
-
 /// 该渠道的对话补全接口地址（测速等通用场景复用）。
 pub fn chat_url(cfg: &ProviderConfig) -> Result<String, String> {
     match cfg.kind {
@@ -130,12 +122,26 @@ pub async fn chat(
 }
 
 /// 读取该渠道的可用模型列表（不支持或读取失败时返回空）。
+/// 平台侧可复制的模型 Key（目前仅 New API 支持，其它渠道返回空）。
+pub async fn list_tokens(cfg: &ProviderConfig, http: &Http) -> Vec<ApiKeyInfo> {
+    match cfg.kind {
+        ProviderKind::NewApi => newapi::fetch_tokens(cfg, http).await,
+        _ => Vec::new(),
+    }
+}
+
 pub async fn list_models(cfg: &ProviderConfig, http: &Http) -> Vec<String> {
     match cfg.kind {
         ProviderKind::DeepSeek => deepseek::list_models(cfg, http).await,
         ProviderKind::NewApi => newapi::list_models(cfg, http).await,
         ProviderKind::Glm => glm::list_models(cfg, http).await,
         ProviderKind::Kimi => kimi::list_models(cfg, http).await,
+        ProviderKind::Mimo => mimo::list_models(cfg, http).await,
+        ProviderKind::Minimax => minimax::list_models(cfg, http).await,
+        ProviderKind::Siliconflow => siliconflow::list_models(cfg, http).await,
+        ProviderKind::Stepfun => stepfun::list_models(cfg, http).await,
+        ProviderKind::Ppio => ppio::list_models(cfg, http).await,
+        ProviderKind::OpencodeGo => opencode_go::list_models(cfg, http).await,
         _ => Vec::new(),
     }
 }

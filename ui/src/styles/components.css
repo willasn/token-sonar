@@ -822,6 +822,177 @@ table.data .key-cell {
   word-break: break-word;
 }
 
+/* --------------------------- 复制连接信息 ------------------------------ */
+
+/* 轻量弹层：头部更薄、内容区上下留白更小，不渲染 footer */
+.modal.is-compact {
+  width: min(520px, calc(100vw - 48px));
+}
+
+.modal.is-compact .modal-head {
+  align-items: center;
+  padding: 14px var(--sp-5) 12px;
+}
+
+.modal.is-compact .modal-head h3 {
+  font-size: 15px;
+}
+
+.modal.is-compact .modal-body {
+  padding: 2px var(--sp-5) var(--sp-4);
+  gap: 0;
+}
+
+.copy-conn {
+  display: flex;
+  flex-direction: column;
+}
+
+.copy-row {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  column-gap: var(--sp-3);
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.copy-row:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.copy-label {
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 24px;
+  color: var(--text-mute);
+}
+
+.copy-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.copy-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.copy-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 24px;
+  color: var(--text);
+  user-select: text;
+}
+
+.copy-text.is-empty {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-mute);
+  white-space: normal;
+}
+
+.copy-key-name {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: var(--panel-2);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--text-mute);
+}
+
+.copy-sub {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-mute);
+}
+
+.copy-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-xs);
+  color: var(--text-mute);
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+
+.copy-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.copy-btn:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.copy-btn:active {
+  transform: translateY(1px);
+}
+
+.copy-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 18px 0 0;
+  border: 0;
+  background-color: transparent;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-mute) 50%),
+    linear-gradient(135deg, var(--text-mute) 50%, transparent 50%);
+  background-position: right 7px center, right 3px center;
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  appearance: none;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+
+.copy-select:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-xs);
+}
+
+.copy-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-top: 4px;
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--border);
+}
+
+.copy-note {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-mute);
+}
+
+.copy-actions .btn {
+  flex: none;
+  height: 32px;
+}
+
 /* ------------------------------ 应用更新弹窗 ---------------------------- */
 
 .update-notes {

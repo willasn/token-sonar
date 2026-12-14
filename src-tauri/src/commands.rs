@@ -425,11 +425,24 @@ pub async fn list_provider_models(
             .get_provider(&provider_id)
             .ok_or_else(|| "未找到该账号".to_string())?
     };
-    if !providers::supports_chat(cfg.kind) {
-        return Ok(Vec::new());
-    }
     let http = Http::new()?;
     Ok(providers::list_models(&cfg, &http).await)
+}
+
+/// 列出平台侧可复制的模型 Key（目前仅 New API 支持；完整 Key 只在本次调用返回，不落盘）。
+#[tauri::command]
+pub async fn list_provider_tokens(
+    app: AppHandle,
+    provider_id: String,
+) -> Result<Vec<crate::models::ApiKeyInfo>, String> {
+    let cfg = {
+        let store = app.state::<AppStore>();
+        store
+            .get_provider(&provider_id)
+            .ok_or_else(|| "未找到该账号".to_string())?
+    };
+    let http = Http::new()?;
+    Ok(providers::list_tokens(&cfg, &http).await)
 }
 
 /// 大模型测速：按已有厂商凭证或自定义接口发起流式对话，返回首 Token 延迟与吞吐。

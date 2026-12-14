@@ -12,6 +12,20 @@ export interface KindField {
   placeholder?: string;
 }
 
+/** 模型调用协议：决定完整端点如何拼接 */
+export type InferenceProtocol = "openai" | "anthropic" | "gemini";
+
+/** 厂商的推理接入信息（与「管理 / 账单接口地址」区分） */
+export interface InferenceInfo {
+  protocol: InferenceProtocol;
+  /** 固定推理基址；缺省时使用账号里填写的站点地址 */
+  base?: string;
+  /** 基址需要追加的路径，例如 /v1；已包含时不重复追加 */
+  suffix?: string;
+  /** 补充说明（i18n key） */
+  note?: string;
+}
+
 export interface KindInfo {
   /** i18n key：类型名 */
   name: string;
@@ -44,6 +58,10 @@ export interface KindInfo {
   loginTarget?: string;
   /** 支持 OpenAI 兼容对话调用（测速可选该渠道） */
   chat?: boolean;
+  /** 模型推理地址；缺省表示没有可统一给出的请求地址 */
+  inference?: InferenceInfo;
+  /** 缺少推理地址时的说明（i18n key） */
+  inferenceHint?: string;
   /** 中转站额度是站点积分，需要货币 / 换算比设置 */
   currencyFields?: boolean;
   /** 该渠道用 Access Key ID + Secret Key 双字段签名鉴权 */
@@ -89,6 +107,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     accessKeyIdLabel: "form.secretId",
     accessKeySecretLabel: "form.secretKey",
     usageScope: "usage.hunyuanScope",
+    inference: { protocol: "openai", base: "https://api.hunyuan.cloud.tencent.com/v1" },
   },
   bailian: {
     name: "kind.bailian.name",
@@ -105,6 +124,11 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     api: { label: "form.accessKey", hint: "form.bailianAkHint", placeholder: "LTAIxxxxxxxxxxxxxxxx" },
     akSk: true,
     billingUsage: true,
+    inference: {
+      protocol: "openai",
+      base: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      note: "copy.bailianRegion",
+    },
     plans: [
       { key: "bss", label: "plan.bss" },
       { key: "tokenPlanTeam", label: "plan.tokenPlanTeam" },
@@ -133,6 +157,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     },
     loginCommand: "start_deepseek_login",
     loginTarget: "form.deepseekPlatform",
+    inference: { protocol: "openai", suffix: "/v1" },
   },
   newapi: {
     name: "kind.newapi.name",
@@ -154,6 +179,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     currencyFields: true,
     credentialType: "system",
     chat: true,
+    inference: { protocol: "openai", suffix: "/v1" },
   },
   glm: {
     name: "kind.glm.name",
@@ -169,6 +195,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     url: { label: "form.apiUrl", hint: "form.glmUrlHint", placeholder: "https://open.bigmodel.cn" },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "form.glmApiKeyHint" },
     chat: true,
+    inference: { protocol: "openai", suffix: "/api/paas/v4" },
   },
   kimi: {
     name: "kind.kimi.name",
@@ -185,6 +212,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     url: { label: "form.apiUrl", hint: "form.kimiUrlHint", placeholder: "https://api.moonshot.cn" },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "form.kimiApiKeyHint" },
     chat: true,
+    inference: { protocol: "openai", suffix: "/v1" },
   },
   volcengine: {
     name: "kind.volcengine.name",
@@ -206,6 +234,11 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     akSk: true,
     independentUsageSources: true,
     usageScope: "usage.paygScope",
+    inference: {
+      protocol: "openai",
+      base: "https://ark.cn-beijing.volces.com/api/v3",
+      note: "copy.volcengineRegion",
+    },
   },
   mimo: {
     name: "kind.mimo.name",
@@ -220,6 +253,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     console: "https://platform.xiaomimimo.com/#/console/balance",
     url: { label: "form.apiUrl", hint: "form.mimoUrlHint", placeholder: "https://api.xiaomimimo.com" },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "form.mimoApiHint" },
+    inference: { protocol: "openai", suffix: "/v1" },
   },
   opencodego: {
     name: "kind.opencodego.name",
@@ -234,6 +268,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     console: "https://opencode.ai/console/go",
     url: { label: "form.apiUrl", hint: "form.opencodeGoUrlHint", placeholder: "https://opencode.ai" },
     api: { label: "form.apiKey", placeholder: "sk-opencode-...", hint: "form.opencodeGoKeyHint" },
+    inference: { protocol: "openai", base: "https://opencode.ai/zen/go/v1" },
     quotaOnly: true,
     percentQuota: true,
     plans: [
@@ -256,6 +291,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     console: "https://platform.minimaxi.com/subscribe/token-plan",
     url: { label: "form.apiUrl", hint: "form.minimaxUrlHint", placeholder: "https://api.minimaxi.com" },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "form.minimaxKeyHint" },
+    inference: { protocol: "openai", suffix: "/v1" },
     dualAccountView: true,
     windowUnit: true,
     planHint: "plan.minimaxHint",
@@ -274,6 +310,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     url: { label: "form.apiUrl", hint: "form.siliconflowUrlHint", placeholder: "https://api.siliconflow.cn" },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "form.siliconflowKeyHint" },
     balanceOnly: true,
+    inference: { protocol: "openai", suffix: "/v1" },
   },
   stepfun: {
     name: "kind.stepfun.name",
@@ -290,6 +327,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "form.stepfunKeyHint" },
     balanceOnly: true,
     usageScope: "usage.stepfunScope",
+    inference: { protocol: "openai", suffix: "/v1" },
   },
   pangu: {
     name: "kind.pangu.name",
@@ -307,6 +345,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     akSk: true,
     balanceOnly: true,
     usageScope: "usage.panguScope",
+    inferenceHint: "copy.noBaseUrlPangu",
   },
   ppio: {
     name: "kind.ppio.name",
@@ -322,6 +361,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     url: { label: "form.apiUrl", hint: "form.ppioUrlHint", placeholder: "https://api.ppio.com" },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "form.ppioKeyHint" },
     usageScope: "usage.ppioScope",
+    inference: { protocol: "openai", base: "https://api.ppinfra.com/v3/openai" },
   },
   openai: {
     name: "kind.openai.name",
@@ -339,6 +379,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     url: { label: "form.apiUrl", hint: "form.intlUrlHint", placeholder: "https://api.openai.com" },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "form.intlKeyHint" },
     usageScope: "usage.intlScope",
+    inference: { protocol: "openai", base: "https://api.openai.com/v1" },
   },
   anthropic: {
     name: "kind.anthropic.name",
@@ -356,6 +397,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     url: { label: "form.apiUrl", hint: "form.intlUrlHint", placeholder: "https://api.anthropic.com" },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "form.intlKeyHint" },
     usageScope: "usage.intlScope",
+    inference: { protocol: "anthropic", base: "https://api.anthropic.com" },
   },
   gemini: {
     name: "kind.gemini.name",
@@ -377,6 +419,11 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "form.intlKeyHint" },
     usageScope: "usage.intlScope",
+    inference: {
+      protocol: "openai",
+      base: "https://generativelanguage.googleapis.com/v1beta/openai",
+      note: "copy.geminiCompat",
+    },
   },
   xai: {
     name: "kind.xai.name",
@@ -394,12 +441,15 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
     url: { label: "form.apiUrl", hint: "form.intlUrlHint", placeholder: "https://api.x.ai" },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "form.intlKeyHint" },
     usageScope: "usage.intlScope",
+    inference: { protocol: "openai", base: "https://api.x.ai/v1" },
   },
 };
 
 const PLAN_INFO: Record<string, Partial<KindInfo>> = {
   tokenPlanTeam: {
     billingUsage: false, quotaOnly: true,
+    inference: undefined,
+    inferenceHint: "copy.inferencePlanManual",
     planHint: "plan.teamHint",
     url: { label: "form.apiUrl", placeholder: "https://modelstudio.cn-beijing.aliyuncs.com", hint: "plan.teamHint" },
     api: { label: "form.accessKey", placeholder: "LTAIxxxxxxxxxxxxxxxx", hint: "plan.teamHint" },
@@ -407,6 +457,8 @@ const PLAN_INFO: Record<string, Partial<KindInfo>> = {
   },
   tokenPlanPersonal: {
     billingUsage: false, quotaOnly: true, cliUsage: true, akSk: false,
+    inference: undefined,
+    inferenceHint: "copy.inferencePlanManual",
     planHint: "plan.personalHint",
     url: { label: "form.apiUrl", placeholder: "https://bailian.console.aliyun.com/cn-beijing?tab=plan#/efm/subscription/overview", hint: "plan.configOnlyHint" },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "plan.configOnlyHint" },
@@ -414,6 +466,8 @@ const PLAN_INFO: Record<string, Partial<KindInfo>> = {
   },
   codingPlan: {
     billingUsage: false, quotaOnly: true, cliUsage: true, akSk: false,
+    inference: undefined,
+    inferenceHint: "copy.inferencePlanManual",
     planHint: "plan.codingHint",
     url: { label: "form.apiUrl", placeholder: "https://bailian.console.aliyun.com/", hint: "plan.configOnlyHint" },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "plan.configOnlyHint" },
@@ -430,18 +484,62 @@ export function providerInfo(provider: { kind: string; planType?: ProviderConfig
   return info.plans && provider.planType ? { ...info, ...PLAN_INFO[provider.planType] } : info;
 }
 
-/** 凭证类型：AKSK / API Key / 系统令牌，列表里单独一列展示 */
-export type CredentialType = "api" | "aksk" | "system";
+/**
+ * 取账号的模型推理基址。
+ *
+ * 注意：账号里的 baseUrl 对部分厂商是「管理 / 账单接口」，不是推理地址，
+ * 因此优先使用 KIND_INFO.inference 的固定基址；只有显式不填 base 的厂商
+ * 才复用账号站点地址（如 Kimi / MiniMax 的国内 / 国际站点）。
+ */
+export function providerInference(
+  provider: ProviderConfig
+): { base: string; protocol: InferenceProtocol; note?: string } | null {
+  const info = providerInfo(provider);
+  const inf = info.inference;
+  if (!inf) return null;
+
+  let base = String(inf.base || provider.baseUrl || info.url.placeholder || "").trim();
+  if (!base) return null;
+  if (!/^https?:\/\//i.test(base)) base = "https://" + base;
+  base = base.replace(/\/+$/, "");
+
+  if (inf.suffix) {
+    const suffix = "/" + inf.suffix.replace(/^\/+|\/+$/g, "");
+    if (suffix !== "/" && !base.endsWith(suffix)) base += suffix;
+  }
+
+  return { base, protocol: inf.protocol, note: inf.note };
+}
+
+/** 根据协议补全完整请求端点（用于展示 / 复制） */
+export function inferenceEndpoint(base: string, protocol: InferenceProtocol): string {
+  const b = base.replace(/\/+$/, "");
+  if (protocol === "anthropic") {
+    return b.endsWith("/v1") ? `${b}/messages` : `${b}/v1/messages`;
+  }
+  return `${b}/chat/completions`;
+}
+
+/** 凭证类型：AKSK / API Key / 系统令牌 / 登录授权，列表里单独一列展示 */
+export type KeyCredentialType = "api" | "aksk" | "system";
+export type CredentialType = KeyCredentialType | "login";
 
 export const CREDENTIAL_INFO: Record<CredentialType, { label: string }> = {
   aksk: { label: "home.credentialAksk" },
   api: { label: "home.credentialApi" },
   system: { label: "home.credentialSystem" },
+  login: { label: "home.credentialLogin" },
 };
 
-export function credentialType(info: KindInfo): CredentialType {
+export function credentialType(info: KindInfo): KeyCredentialType {
   if (info.akSk) return "aksk";
   return info.credentialType || "api";
+}
+
+/** 列表徽标：按账号实际接入方式展示，登录授权优先于厂商默认凭证类型 */
+export function providerCredentialType(p: ProviderConfig, info: KindInfo): CredentialType {
+  const mode = p.accessMode || (p.sessionToken || p.platformToken ? "login" : "api");
+  return mode === "login" ? "login" : credentialType(info);
 }
 
 export const KIND_ORDER: ProviderKind[] = ["deepseek", "newapi", "glm", "volcengine", "kimi", "bailian", "hunyuan", "mimo", "minimax", "siliconflow", "stepfun", "pangu", "ppio", "opencodego", "openai", "anthropic", "gemini", "xai"];
