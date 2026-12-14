@@ -61,6 +61,84 @@ impl Protocol {
     }
 }
 
+/// 把用户填写的接口地址补全成可直接请求的完整端点。
+///
+/// 完整端点原样使用；只填基址时按协议补上路径。
+/// Gemini 的模型写在 URL 里，因此始终以 `model` 参数为准替换旧模型。
+fn resolve_endpoint(raw: &str, model: &str, protocol: Protocol) -> String {
+    let raw = raw.trim();
+    let (base, query) = match raw.split_once('?') {
+        Some((b, q)) => (b.trim_end_matches('/'), Some(q)),
+        None => (raw.trim_end_matches('/'), None),
+    };
+    if base.is_empty() {
+        return raw.to_string();
+    }
+    let path = url_path(base);
+    let has_path = !path.is_empty() && path != "/";
+
+    match protocol {
+        Protocol::OpenAi => {
+            if base.ends_with("/chat/completions") {
+                return raw.to_string();
+            }
+            let suffix = if has_path {
+                "/chat/completions"
+            } else {
+                "/v1/chat/completions"
+            };
+            with_query(format!("{base}{suffix}"), query)
+        }
+        Protocol::OpenAiResponses => {
+            if base.ends_with("/responses") {
+                return raw.to_string();
+            }
+            let suffix = if has_path { "/responses" } else { "/v1/responses" };
+            with_query(format!("{base}{suffix}"), query)
+        }
+        Protocol::Anthropic => {
+            if base.ends_with("/messages") {
+                return raw.to_string();
+            }
+            let suffix = if has_path { "/messages" } else { "/v1/messages" };
+            with_query(format!("{base}{suffix}"), query)
+        }
+        Protocol::Gemini => {
+            let prefix = if let Some(i) = base.find("/models/") {
+                format!("{}/", &base[..i + "/models".len()])
+            } else if base.ends_with("/models") {
+                format!("{base}/")
+            } else if base.ends_with("/v1beta") || base.ends_with("/v1") {
+                format!("{base}/models/")
+            } else {
+                format!("{base}/v1beta/models/")
+            };
+            let q = match query {
+                Some(q) if q.contains("alt=") => q.to_string(),
+                Some(q) => format!("{q}&alt=sse"),
+                None => "alt=sse".to_string(),
+            };
+            format!("{prefix}{model}:streamGenerateContent?{q}")
+        }
+    }
+}
+
+/// 取 URL 里的路径部分（不含协议与主机）。
+fn url_path(url: &str) -> &str {
+    let after = url.split_once("://").map(|(_, rest)| rest).unwrap_or(url);
+    match after.find('/') {
+        Some(i) => &after[i..],
+        None => "",
+    }
+}
+
+fn with_query(url: String, query: Option<&str>) -> String {
+    match query {
+        Some(q) if !q.is_empty() => format!("{url}?{q}"),
+        _ => url,
+    }
+}
+
 pub async fn run(
     url: &str,
     api_key: &str,
@@ -69,6 +147,9 @@ pub async fn run(
     max_tokens: u32,
     protocol: Protocol,
 ) -> Result<SpeedTestResult, String> {
+    let endpoint = resolve_endpoint(url, model, protocol);
+    let url = endpoint.as_str();
+
     let body = match protocol {
         Protocol::OpenAi => serde_json::json!({
             "model": model,
@@ -874,6 +955,53 @@ mod tests {
         assert_eq!(r.preview, "你好，世界");
         assert_eq!(r.input_tokens, Some(3));
         assert_eq!(r.output_tokens, 5);
+    }
+
+    #[test]
+    fn resolves_base_endpoints() {
+        // 只填基址时按协议补全路径
+        assert_eq!(
+            resolve_endpoint("https://api.deepseek.com", "m", Protocol::OpenAi),
+            "https://api.deepseek.com/v1/chat/completions"
+        );
+        assert_eq!(
+            resolve_endpoint("https://open.bigmodel.cn/api/paas/v4", "m", Protocol::OpenAi),
+            "https://open.bigmodel.cn/api/paas/v4/chat/completions"
+        );
+        assert_eq!(
+            resolve_endpoint("https://host/v1/", "m", Protocol::OpenAiResponses),
+            "https://host/v1/responses"
+        );
+        // 完整端点原样使用
+        assert_eq!(
+            resolve_endpoint("https://host/custom/chat/completions", "m", Protocol::OpenAi),
+            "https://host/custom/chat/completions"
+        );
+        assert_eq!(
+            resolve_endpoint("https://api.anthropic.com", "claude", Protocol::Anthropic),
+            "https://api.anthropic.com/v1/messages"
+        );
+        assert_eq!(
+            resolve_endpoint("https://api.anthropic.com/v1", "claude", Protocol::Anthropic),
+            "https://api.anthropic.com/v1/messages"
+        );
+    }
+
+    #[test]
+    fn gemini_endpoint_uses_model_argument() {
+        assert_eq!(
+            resolve_endpoint("https://generativelanguage.googleapis.com", "gemini-2.0-flash", Protocol::Gemini),
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse"
+        );
+        // 预设里写死的旧模型要被当前模型参数替换
+        assert_eq!(
+            resolve_endpoint(
+                "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-pro:streamGenerateContent?alt=sse",
+                "gemini-2.0-flash",
+                Protocol::Gemini
+            ),
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse"
+        );
     }
 
     #[test]

@@ -76,6 +76,21 @@ a {
     var(--bg);
 }
 
+/* 设置页：整窗纵向排列，顶部共用首页品牌栏 */
+.app.app-settings {
+  flex-direction: column;
+}
+
+.settings-shell {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+}
+
+.settings-shell .main {
+  min-height: 0;
+}
+
 /* ------------------------------ 侧边栏 -------------------------------- */
 
 .sidebar {
@@ -83,7 +98,7 @@ a {
   flex: 0 0 var(--sidebar-w);
   display: flex;
   flex-direction: column;
-  padding: var(--sp-5) var(--sp-3) var(--sp-4);
+  padding: var(--sp-5) var(--sp-2) var(--sp-4);
   gap: var(--sp-5);
   border-right: 1px solid var(--border);
   background: linear-gradient(180deg, var(--bg-elev), var(--bg-deep));
@@ -138,11 +153,35 @@ a {
   gap: 2px;
 }
 
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-group + .nav-group {
+  margin-top: var(--sp-4);
+}
+
+.sidebar-back {
+  margin-bottom: var(--sp-4);
+}
+
+.nav-group-title {
+  padding: 0 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  color: var(--text-mute);
+}
+
 .nav-item {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  padding: 9px var(--sp-3);
+  padding: 9px 10px;
+  font-size: 13px;
+  white-space: nowrap;
   border-radius: var(--r-sm);
   color: var(--text-dim);
   font-weight: 500;
@@ -271,6 +310,10 @@ a {
   justify-content: space-between;
 }
 
+.settings-shell .app-meta {
+  justify-content: flex-end;
+}
+
 /* ------------------------------ 主区域 -------------------------------- */
 
 .main {
@@ -293,6 +336,13 @@ a {
 }
 
 .topbar-left {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.topbar-titles {
   min-width: 0;
 }
 
@@ -313,6 +363,24 @@ a {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
+}
+
+/* 设置页内容标题：放在滚动区之上，跟随当前分组 */
+.settings-page-head {
+  flex: 0 0 auto;
+  padding: 16px var(--sp-6) 0;
+}
+
+.settings-page-head h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 640;
+  letter-spacing: 0.2px;
+}
+
+.settings-page-head span {
+  font-size: 11.5px;
+  color: var(--text-mute);
 }
 
 .search {

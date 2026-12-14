@@ -33,6 +33,8 @@ const COMMANDS: &[&str] = &[
     "auto_update_install",
     "start_deepseek_login",
     "deepseek_login_token",
+    "get_mcp_status",
+    "apply_mcp_config",
 ];
 
 fn main() {

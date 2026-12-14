@@ -25,7 +25,17 @@ import type {
   UsageSnapshot,
 } from "../types";
 
-export type ViewName = "dashboard" | "providers" | "pricing" | "speedtest" | "detail" | "settings";
+export type ViewName =
+  | "dashboard"
+  | "providers"
+  | "pricing"
+  | "speedtest"
+  | "detail"
+  | "settings"
+  | "appearance"
+  | "sync"
+  | "backup"
+  | "mcp";
 export type Metric = "cost" | "tokens" | "requests";
 
 interface StoreState {
@@ -38,7 +48,6 @@ interface StoreState {
   view: ViewName;
   detailId: string | null;
   search: string;
-  filter: string;
   metric: Metric;
   loading: boolean;
   lastError: string | null;
@@ -55,7 +64,6 @@ const initialState: StoreState = {
   view: "dashboard",
   detailId: null,
   search: "",
-  filter: "all",
   metric: "cost",
   loading: false,
   lastError: null,
@@ -250,7 +258,6 @@ interface StoreContextValue {
 
   navigate: (view: ViewName, id?: string) => void;
   setSearch: (v: string) => void;
-  setFilter: (v: string) => void;
   setMetric: (v: Metric) => void;
 }
 
@@ -279,7 +286,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       snapshots: snapMap,
       settings,
       appInfo,
-      view: ((settings && settings.lastView) || "dashboard") as ViewName,
+      // 启动固定回到总览小窗；二级页按需从设置进入
+      view: "dashboard",
       ready: true,
     }));
   }, []);
@@ -421,7 +429,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setSearch = useCallback((v: string) => setState((prev) => ({ ...prev, search: v })), []);
-  const setFilter = useCallback((v: string) => setState((prev) => ({ ...prev, filter: v })), []);
   const setMetric = useCallback((v: Metric) => setState((prev) => ({ ...prev, metric: v })), []);
 
   const provider = useCallback(
@@ -452,7 +459,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     pushMerged,
     navigate,
     setSearch,
-    setFilter,
     setMetric,
   };
 

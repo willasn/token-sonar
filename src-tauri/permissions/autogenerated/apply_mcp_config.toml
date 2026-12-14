@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-apply-mcp-config"
+description = "Enables the apply_mcp_config command without any pre-configured scope."
+commands.allow = ["apply_mcp_config"]
+
+[[permission]]
+identifier = "deny-apply-mcp-config"
+description = "Denies the apply_mcp_config command without any pre-configured scope."
+commands.deny = ["apply_mcp_config"]

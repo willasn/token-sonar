@@ -1,7 +1,7 @@
 /* TokenSonar · 厂商列表视图（React 版）
  *
  * 由旧 ui/assets/js/views/providers.js 的「列表视图」部分 1:1 平移：
- * 卡片 / 列表两种形态、筛选、搜索、启用开关、刷新、删除、跳详情、控制台入口；
+ * 卡片 / 列表两种形态、搜索、启用开关、刷新、删除、跳详情、控制台入口；
  * 「添加 / 编辑账号」表单拆到 components/ProviderForm.tsx。
  *
  * 厂商类型一律查表（KIND_INFO / MODE_INFO），禁止 `kind === "x" ? A : B`。
@@ -16,8 +16,8 @@ import { Icon, KindLogo } from "../lib/icons";
 import { fmt } from "../lib/format";
 import { t } from "../lib/i18n";
 import { openExternal } from "../lib/api";
-import { FILTERS, KIND_FILTERS, MODE_INFO, kindInfo, providerInfo, billingTokens, usageValue, type AccessModeKey } from "../lib/kinds";
-import type { ProviderConfig, ProviderKind, QuotaWindow, UsageSnapshot } from "../types";
+import { MODE_INFO, kindInfo, providerInfo, billingTokens, usageValue, type AccessModeKey } from "../lib/kinds";
+import type { ProviderConfig, QuotaWindow, UsageSnapshot } from "../types";
 
 /* ------------------------------ 查表辅助 ------------------------------ */
 
@@ -454,7 +454,6 @@ export function Providers() {
     saveProvider,
     saveSettings,
     navigate,
-    setFilter,
   } = useStore();
   const { openProviderForm } = useShell();
   const { toast, confirm } = useUi();
@@ -469,15 +468,6 @@ export function Providers() {
   const view = state.settings && state.settings.providersView === "list" ? "list" : "card";
 
   let rows = state.providers.map((p) => ({ provider: p, snap: state.snapshots[p.id] || null }));
-
-  // 类型 / 状态筛选
-  if (KIND_FILTERS.indexOf(state.filter as ProviderKind) >= 0) {
-    rows = rows.filter((r) => r.provider.kind === state.filter);
-  } else if (state.filter === "error") {
-    rows = rows.filter((r) => r.snap && r.snap.error);
-  } else if (state.filter === "off") {
-    rows = rows.filter((r) => r.provider.enabled === false);
-  }
 
   // 搜索：按「渠道商名称」或「自定义显示名称」匹配
   if (q) {
@@ -627,25 +617,6 @@ export function Providers() {
 
   const toolbar = (
     <div className="plist-toolbar">
-      <div className="filters">
-        {FILTERS.map((f) => {
-          const disabled = KIND_FILTERS.indexOf(f.key as ProviderKind) >= 0 && !!kindInfo(f.key).unsupported;
-          return (
-            <button
-              key={f.key}
-              disabled={disabled}
-              className={
-                "filter-pill" +
-                (state.filter === f.key ? " is-active" : "") +
-                (disabled ? " is-disabled" : "")
-              }
-              onClick={() => setFilter(f.key)}
-            >
-              {t(f.label)}
-            </button>
-          );
-        })}
-      </div>
       <div className="plist-tools">
         <span className="count">{t("providers.count", { a: rows.length, b: state.providers.length })}</span>
         <div className="segmented plist-viewtoggle">

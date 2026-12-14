@@ -12,6 +12,8 @@
     "web:build": "vite build",
     "web:check": "tsc --noEmit",
     "check": "cargo check --manifest-path src-tauri/Cargo.toml",
+    "clean:rust": "cargo clean --manifest-path src-tauri/Cargo.toml",
+    "clean:cache": "npm cache clean --force",
     "dmg:background": "python3 scripts/make-dmg-background.py"
   },
   "dependencies": {

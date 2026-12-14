@@ -770,6 +770,8 @@ body.is-row-dragging {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex: none;
+  white-space: nowrap;
   font-size: 13px;
   color: var(--text-dim);
   padding: 6px 12px 6px 8px;
@@ -793,11 +795,16 @@ body.is-row-dragging {
   border-radius: var(--r-lg);
   display: grid;
   place-items: center;
+  flex: none;
   font-size: 24px;
   font-weight: 700;
   color: #fff;
   background: var(--p-accent, var(--accent));
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+}
+
+.detail-title {
+  min-width: 0;
 }
 
 .detail-title h2 {
@@ -806,7 +813,13 @@ body.is-row-dragging {
   font-weight: 650;
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-2);
+  white-space: nowrap;
+}
+
+.detail-title h2 .chip {
+  flex: none;
 }
 
 .detail-title .meta {
@@ -823,6 +836,7 @@ body.is-row-dragging {
   margin-left: auto;
   display: flex;
   gap: var(--sp-2);
+  flex: none;
 }
 
 .detail-stats {
@@ -1025,6 +1039,10 @@ body.is-row-dragging {
   margin-top: 6px;
   font-size: 12px;
   color: var(--text-mute);
+}
+
+.about-hero + .settings-list {
+  border-top: 1px solid var(--border);
 }
 
 /* ============================ MCP 服务卡片 ============================ */
@@ -1355,6 +1373,50 @@ body.is-row-dragging {
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
+}
+
+.speed-mode {
+  align-self: flex-start;
+}
+
+.speed-account-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+
+.speed-account-empty .btn {
+  height: 30px;
+  font-size: 12px;
+}
+
+.speed-link {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.speed-link:hover {
+  text-decoration: underline;
+}
+
+.speed-endpoint {
+  margin-bottom: var(--sp-3);
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  border: 1px dashed var(--border);
+  background: var(--panel-2);
+  color: var(--text-mute);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .speed-note {

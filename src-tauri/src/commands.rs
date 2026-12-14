@@ -460,7 +460,7 @@ pub async fn speed_test(
             return Err("请填写接口地址".to_string());
         }
         if !(base.starts_with("http://") || base.starts_with("https://")) {
-            return Err("接口地址需填写完整端点（以 http:// 或 https:// 开头）".to_string());
+            return Err("接口地址需以 http:// 或 https:// 开头".to_string());
         }
         let key = api_key.unwrap_or_default().trim().to_string();
         if key.is_empty() {

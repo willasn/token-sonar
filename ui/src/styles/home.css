@@ -1,0 +1,480 @@
+/* TokenSonar · 总览小窗（540×400）：单列账号列表 */
+
+.app.app-home {
+  display: flex;
+}
+
+.home {
+  flex: 1;
+  min-width: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+/* 顶部：品牌 ── 总余额 ── 操作，三段式（左右分列，中间金额右对齐成组） */
+.home-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px 9px 12px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, var(--bg-elev), transparent);
+}
+
+.home-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: none;
+}
+
+.home-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(140deg, var(--accent), var(--accent-2));
+  box-shadow: 0 4px 12px var(--accent-soft);
+  flex: none;
+}
+
+.home-mark svg {
+  width: 15px;
+  height: 15px;
+}
+
+.home-brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.2;
+}
+
+.home-brand-text b {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.home-brand-text small {
+  font-size: 10.5px;
+  color: var(--text-mute);
+}
+
+/* 汇总：贴右侧成组，标签在上、金额在下，和图标组垂直居中对齐 */
+.home-summary {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 0 10px 0 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.home-summary-k {
+  font-size: 10px;
+  line-height: 1;
+  color: var(--text-mute);
+  letter-spacing: 0.04em;
+}
+
+.home-summary b {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+/* 操作按钮收进一个分段容器，和金额之间用留白分隔 */
+.home-head-right {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--panel);
+}
+
+.home-iconbtn {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.home-iconbtn:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+.home-iconbtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.home-iconbtn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* 列表 */
+.home-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 8px 8px;
+}
+
+.home-row-wrap {
+  position: relative;
+}
+
+.home-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 4px 7px 6px;
+  border-radius: 9px;
+  cursor: pointer;
+  outline: none;
+}
+
+.home-row:hover,
+.home-row.is-open {
+  background: var(--panel-hover);
+}
+
+.home-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.home-row.is-off {
+  opacity: 0.45;
+}
+
+.home-row.is-dragging {
+  opacity: 0.9;
+  background: var(--panel-hover);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+  cursor: grabbing;
+}
+
+.home-list.is-reordering {
+  cursor: grabbing;
+}
+
+.home-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: inset 0 -1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.home-row.is-error .home-dot {
+  box-shadow: 0 0 0 2px var(--danger-soft), inset 0 -1px 3px rgba(0, 0, 0, 0.3);
+}
+
+/* 凭证类型标签：AKSK / API Key / 系统令牌，紧跟账号名 */
+.home-cred {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: var(--panel-3);
+  color: var(--text-mute);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+/* 名称 + 凭证类型标签：整体占满剩余宽度，标签紧跟名称 */
+.home-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.home-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-row.is-error .home-name {
+  color: var(--danger);
+}
+
+.home-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 10px;
+  white-space: nowrap;
+  color: var(--text-mute);
+}
+
+.home-state i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ok);
+  flex: none;
+}
+
+.home-state.is-err {
+  color: var(--danger);
+}
+
+.home-state.is-err i {
+  background: var(--danger);
+}
+
+.home-state.is-off,
+.home-state.is-stale {
+  color: var(--text-mute);
+}
+
+.home-state.is-off i,
+.home-state.is-stale i {
+  background: var(--text-mute);
+}
+
+.home-state.is-busy {
+  color: var(--warn);
+}
+
+.home-state.is-busy i {
+  background: var(--warn);
+}
+
+.home-time {
+  flex: none;
+  font-size: 10px;
+  color: var(--text-mute);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-actions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex: none;
+}
+
+.home-metric {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex: none;
+  white-space: nowrap;
+}
+
+/* 多额度窗口（5 小时 / 周 / 月）并排展示 */
+.home-metric.is-multi {
+  gap: 9px;
+}
+
+.home-quota {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.home-metric.is-multi .home-v {
+  min-width: 0;
+}
+
+.home-k {
+  font-size: 10px;
+  color: var(--text-mute);
+}
+
+.home-v {
+  min-width: 62px;
+  text-align: right;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-v.is-warn {
+  color: var(--warn);
+}
+
+.home-v.is-danger {
+  color: var(--danger);
+}
+
+.home-mini,
+.home-more {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-mute);
+  cursor: pointer;
+}
+
+.home-mini:hover,
+.home-more:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.home-mini:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.home-mini svg,
+.home-more svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* 行操作菜单：fixed 定位，避免被滚动列表裁切 */
+.home-menu-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.home-menu {
+  position: fixed;
+  z-index: 41;
+  width: 150px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: var(--shadow-md);
+}
+
+.home-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-menu button:hover {
+  background: var(--panel-hover);
+}
+
+.home-menu button svg {
+  width: 13px;
+  height: 13px;
+  color: var(--text-dim);
+}
+
+.home-menu button.is-danger,
+.home-menu button.is-danger svg {
+  color: var(--danger);
+}
+
+.home-menu hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 4px 6px;
+}
+
+/* 底栏 */
+.home-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-elev);
+  font-size: 10.5px;
+  color: var(--text-mute);
+}
+
+.home-add {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.home-add:hover {
+  color: var(--text);
+}
+
+.home-add svg {
+  width: 12px;
+  height: 12px;
+}
+
+.home-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  text-align: center;
+}
+
+.home-empty h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.home-empty p {
+  margin: 0;
+  max-width: 320px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--text-dim);
+}

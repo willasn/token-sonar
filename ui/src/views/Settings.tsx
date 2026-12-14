@@ -1,8 +1,8 @@
 /* TokenSonar · 设置视图（React 版）
  *
  * 由旧 ui/assets/js/views/settings.js 平移：外观主题、界面语言、默认货币、
- * 自动刷新与间隔、数据目录、Git 仓库同步（范围选择 / 冲突处理 / 拉取推送）、
- * 关于版本与数据说明。
+ * 自动刷新与间隔、Git 仓库同步（范围选择 / 冲突处理 / 拉取推送）、
+ * 关于版本与联系方式。
  *
  * 数据一律走 store / api hook，不再直接操作 DOM 或 window.TL。
  * 同步配置里的仓库地址与账号是用户运行时输入，源码中一律用空串占位。
@@ -115,7 +115,9 @@ interface SyncStatusState {
 
 /* ------------------------------ 视图主体 ------------------------------ */
 
-export function Settings() {
+export type SettingsSection = "appearance" | "sync" | "backup" | "mcp";
+
+export function Settings({ section = "appearance" }: { section?: SettingsSection }) {
   const { state, reload, saveSettings, loadSync, saveSyncConfig, pullRemote, pushMerged } =
     useStore();
   const ui = useUi();
@@ -145,11 +147,6 @@ export function Settings() {
     persist({ ...st, theme });
   };
 
-  const onCurrency = (currency: string) => {
-    if (!st) return;
-    persist({ ...st, currency });
-  };
-
   const onAuto = () => {
     if (!st) return;
     const next = !st.autoRefresh;
@@ -161,14 +158,6 @@ export function Settings() {
     if (!st) return;
     persist({ ...st, refreshIntervalMin: min });
     toast(tr("settings.intervalUpdated"));
-  };
-
-  const onOpenDir = async () => {
-    try {
-      await api.openDataDir();
-    } catch (e) {
-      toast(errText(e), "error");
-    }
   };
 
   const onReset = () => {
@@ -624,49 +613,16 @@ export function Settings() {
 
   /* ------------------------------ 渲染 ------------------------------ */
 
+  const showAppearance = section === "appearance";
+  const showSync = section === "sync";
+  const showBackup = section === "backup";
+  const showMcp = section === "mcp";
+
   return (
     <>
-      <div className="card">
-        <div className="about-hero">
-          <div className="detail-icon" style={{ background: "linear-gradient(140deg,#4d6bfe,#00d3a7)" }}>
-            <BrandMark />
-          </div>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 18 }}>TokenSonar</h2>
-            <div style={{ fontSize: 12, color: "var(--text-mute)", marginTop: 4 }}>
-              {tr("settings.aboutDesc")}
-            </div>
-            <div className="kv">
-              <span>{tr("settings.version", { v: (state.appInfo && state.appInfo.version) || "0.1.0" })}</span>
-              {!isTauri() ? <span>{tr("settings.demoMode")}</span> : null}
-              <span>{tr("settings.accountCount", { n: state.providers.length })}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="card settings-list" style={{ marginTop: 16 }}>
-        <SettingRow
-          label={tr("settings.update")}
-          desc={
-            !isTauri()
-              ? tr("settings.updateUnsupported")
-              : updateStatus || tr("settings.updateDesc")
-          }
-        >
-          <button
-            className="btn"
-            id="setCheckUpdate"
-            disabled={checkingUpdate || !isTauri()}
-            onClick={onCheckUpdate}
-          >
-            <Icon name="refresh" />
-            {checkingUpdate ? tr("settings.checking") : tr("settings.checkUpdate")}
-          </button>
-        </SettingRow>
-      </div>
-
-      <div className="card settings-list" style={{ marginTop: 16 }}>
+      {showAppearance ? (
+      <>
+      <div className="card settings-list">
         <SettingRow label={tr("settings.language")} desc={tr("settings.languageDesc")}>
           <div className="segmented" id="setLang">
             {available.map((o) => (
@@ -700,24 +656,9 @@ export function Settings() {
             </button>
           </div>
         </SettingRow>
+      </div>
 
-        <SettingRow label={tr("settings.currency")} desc={tr("settings.currencyDesc")}>
-          <select
-            className="select"
-            id="setCurrency"
-            data-name="currency"
-            style={{ width: 150 }}
-            value={(st && st.currency) || "CNY"}
-            onChange={(e) => onCurrency(e.target.value)}
-          >
-            {["CNY", "USD", "POINT"].map((c) => (
-              <option key={c} value={c}>
-                {c === "POINT" ? tr("settings.currencyPoint") : c}
-              </option>
-            ))}
-          </select>
-        </SettingRow>
-
+      <div className="card settings-list" style={{ marginTop: 16 }}>
         <SettingRow label={tr("settings.autoRefresh")} desc={tr("settings.autoRefreshDesc")}>
           <button className={"switch" + (st && st.autoRefresh ? " is-on" : "")} id="setAuto" onClick={onAuto} />
         </SettingRow>
@@ -740,38 +681,64 @@ export function Settings() {
         </SettingRow>
       </div>
 
-      <div className="card settings-list" style={{ marginTop: 16 }}>
-        <SettingRow
-          label={tr("settings.dataDir")}
-          desc={(state.appInfo && state.appInfo.dataDir) || "—"}
-        >
-          <button className="btn" id="setOpenDir" onClick={onOpenDir}>
-            <Icon name="folder" />
-            {tr("settings.openDir")}
-          </button>
-        </SettingRow>
-
-        <SettingRow label={tr("settings.dataNote")} desc={tr("settings.dataNoteDesc")}>
-          <span className="chip chip-teal">{tr("settings.localStore")}</span>
-        </SettingRow>
-
-        <SettingRow label={tr("settings.contact")} desc={tr("settings.contactDesc")}>
-          <a className="chip chip-accent" href={`mailto:${FEEDBACK_EMAIL}`}>
+      <div className="card" style={{ marginTop: 16 }}>
+        <div className="about-hero">
+          <div className="detail-icon" style={{ background: "linear-gradient(140deg,#4d6bfe,#00d3a7)" }}>
+            <BrandMark />
+          </div>
+          <div>
+            <h2 style={{ margin: 0, fontSize: 18 }}>TokenSonar</h2>
+            <div style={{ fontSize: 12, color: "var(--text-mute)", marginTop: 4 }}>
+              {tr("settings.aboutDesc")}
+            </div>
+            <div className="kv">
+              <span>{tr("settings.version", { v: (state.appInfo && state.appInfo.version) || "0.1.0" })}</span>
+              {!isTauri() ? <span>{tr("settings.demoMode")}</span> : null}
+              <span>{tr("settings.accountCount", { n: state.providers.length })}</span>
+            </div>
+          </div>
+          <a
+            className="chip chip-accent"
+            href={`mailto:${FEEDBACK_EMAIL}`}
+            style={{ marginLeft: "auto" }}
+          >
             {FEEDBACK_EMAIL}
           </a>
-        </SettingRow>
-
-        {!isTauri() ? (
-          <SettingRow label={tr("settings.demoData")} desc={tr("settings.demoDataDesc")}>
-            <button className="btn" id="setReset" onClick={onReset}>
+        </div>
+        <div className="settings-list">
+          <SettingRow
+            label={tr("settings.update")}
+            desc={
+              !isTauri()
+                ? tr("settings.updateUnsupported")
+                : updateStatus || tr("settings.updateDesc")
+            }
+          >
+            <button
+              className="btn"
+              id="setCheckUpdate"
+              disabled={checkingUpdate || !isTauri()}
+              onClick={onCheckUpdate}
+            >
               <Icon name="refresh" />
-              {tr("settings.resetDemo")}
+              {checkingUpdate ? tr("settings.checking") : tr("settings.checkUpdate")}
             </button>
           </SettingRow>
-        ) : null}
+          {!isTauri() ? (
+            <SettingRow label={tr("settings.demoData")} desc={tr("settings.demoDataDesc")}>
+              <button className="btn" id="setReset" onClick={onReset}>
+                <Icon name="refresh" />
+                {tr("settings.resetDemo")}
+              </button>
+            </SettingRow>
+          ) : null}
+        </div>
       </div>
+      </>
+      ) : null}
 
-      <div className="card" id="backupCard" style={{ marginTop: 16 }}>
+      {showBackup ? (
+      <div className="card" id="backupCard">
         <div className="settings-list">
           <SettingRow label={tr("backup.title")} desc={tr("backup.desc")}>
             <span className="chip chip-accent">JSON</span>
@@ -804,8 +771,10 @@ export function Settings() {
           <span>{isTauri() ? tr("backup.warning") : tr("backup.desktopOnly")}</span>
         </div>
       </div>
+      ) : null}
 
-      <div className="card" id="mcpCard" style={{ marginTop: 16 }}>
+      {showMcp ? (
+      <div className="card" id="mcpCard">
         <div className="settings-list">
           <SettingRow
             label={tr("mcp.title")}
@@ -892,8 +861,10 @@ export function Settings() {
           </div>
         ) : null}
       </div>
+      ) : null}
 
-      <div className="card" id="syncCard" style={{ marginTop: 16 }}>
+      {showSync ? (
+      <div className="card" id="syncCard">
         {loadError ? (
           <div className="sync-form">
             <div className="sync-status is-error">{loadError}</div>
@@ -995,6 +966,7 @@ export function Settings() {
           </>
         )}
       </div>
+      ) : null}
     </>
   );
 }

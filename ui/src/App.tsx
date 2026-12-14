@@ -1,17 +1,18 @@
-/* TokenSonar · 应用外壳：侧边栏、顶栏、路由、主题与自动刷新
+/* TokenSonar · 应用外壳：总览小窗 + 设置窗口（沿用首页头部的两栏设置页）
  *
- * 由旧 app.js 平移：视图切换、顶栏文案、账号迷你列表、主题、自动刷新、语言引导。
+ * 总览（dashboard）使用 540×400 小窗，只保留紧凑账号列表；
+ * 设置窗口使用 700×400，高度与左侧菜单栏齐平，顶部是标题 / 副标题，
+ * 下方左侧只保留设置分组，工具页从总览的「⋯」进入。
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Icon, BrandMark } from "./lib/icons";
-import { fmt } from "./lib/format";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Icon } from "./lib/icons";
 import { t, subscribe as subscribeLocale } from "./lib/i18n";
 import { useStore, type ViewName } from "./state/store";
 import { useUi } from "./components/ui";
 import { checkForUpdate } from "./lib/updater";
 import { showUpdateModal } from "./components/UpdateModal";
-import { Dashboard } from "./views/Dashboard";
-import { Providers } from "./views/Providers";
+import { applyWindowPreset } from "./lib/window";
+import { Home } from "./views/Home";
 import { Pricing } from "./views/Pricing";
 import { SpeedTest } from "./views/SpeedTest";
 import { Detail } from "./views/Detail";
@@ -27,7 +28,20 @@ const VIEW_META: Record<ViewName, { title: string; sub: string; icon: string }> 
   speedtest: { title: "view.speedtest.title", sub: "view.speedtest.sub", icon: "zap" },
   detail: { title: "view.detail.title", sub: "view.detail.sub", icon: "grid" },
   settings: { title: "view.settings.title", sub: "view.settings.sub", icon: "settings" },
+  appearance: { title: "view.appearance.title", sub: "view.appearance.sub", icon: "sun" },
+  sync: { title: "view.sync.title", sub: "view.sync.sub", icon: "swap" },
+  backup: { title: "view.backup.title", sub: "view.backup.sub", icon: "download" },
+  mcp: { title: "view.mcp.title", sub: "view.mcp.sub", icon: "server" },
 };
+
+/** 设置窗口左侧导航：只放设置项，按用途分组 */
+const NAV_GROUPS: { key: string; label: string; items: ViewName[] }[] = [
+  { key: "general", label: "settingsNav.general", items: ["appearance"] },
+  { key: "data", label: "settingsNav.data", items: ["sync", "backup"] },
+  { key: "integration", label: "settingsNav.integration", items: ["mcp"] },
+];
+
+const SETTINGS_VIEWS: ViewName[] = ["settings", "appearance", "sync", "backup", "mcp"];
 
 interface ShellContextValue {
   /** 打开「添加 / 编辑账号」弹窗 */
@@ -48,7 +62,7 @@ function applyTheme(theme: string) {
 
 export default function App() {
   const store = useStore();
-  const { state, aggregate, navigate, setSearch } = store;
+  const { state, navigate, setSearch } = store;
   const ui = useUi();
   const { toast } = ui;
 
@@ -134,11 +148,21 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.settings?.autoRefresh, state.settings?.refreshIntervalMin]);
 
+  // 总览用小窗；设置页用中窗；工具页、编辑弹窗与首次引导用大窗
+  useEffect(() => {
+    const preset =
+      state.view === "dashboard" && !formOpen && !onboardingNeeded
+        ? "small"
+        : SETTINGS_VIEWS.includes(state.view) && !formOpen && !onboardingNeeded
+          ? "settings"
+          : "large";
+    void applyWindowPreset(preset);
+  }, [state.view, formOpen, onboardingNeeded]);
+
   const view: ViewName = state.view;
   const meta = VIEW_META[view] || VIEW_META.dashboard;
   const detailProvider = state.detailId ? state.providers.find((p) => p.id === state.detailId) : null;
   const title = view === "detail" ? detailProvider?.name || t("view.detail.title") : t(meta.title);
-  const rows = aggregate.rows;
 
   const toggleTheme = () => {
     const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
@@ -146,181 +170,152 @@ export default function App() {
     if (state.settings) store.saveSettings({ ...state.settings, theme: next }).catch(() => {});
   };
 
-  const navItems: { key: ViewName; badge?: number }[] = useMemo(
-    () => [
-      { key: "dashboard" },
-      { key: "providers", badge: rows.length },
-      { key: "pricing" },
-      { key: "speedtest" },
-      { key: "settings" },
-    ],
-    [rows.length]
+  const isSettings = SETTINGS_VIEWS.includes(view);
+  void tick; // 语言切换后强制重绘
+  const appVersion = (state.appInfo && state.appInfo.version) || "0.1.0";
+  const themeIcon = document.documentElement.getAttribute("data-theme") === "light" ? "sun" : "moon";
+
+  const viewSections = (
+    <>
+      <section className={"view" + (view === "detail" ? " is-active" : "")} id="view-detail">
+        {view === "detail" && <Detail />}
+      </section>
+      <section className={"view" + (view === "pricing" ? " is-active" : "")} id="view-pricing">
+        {view === "pricing" && <Pricing />}
+      </section>
+      <section className={"view" + (view === "speedtest" ? " is-active" : "")} id="view-speedtest">
+        {view === "speedtest" && <SpeedTest />}
+      </section>
+      <section className={"view" + (view === "settings" ? " is-active" : "")} id="view-settings">
+        {view === "settings" && <Settings section="appearance" />}
+      </section>
+      <section className={"view" + (view === "appearance" ? " is-active" : "")} id="view-appearance">
+        {view === "appearance" && <Settings section="appearance" />}
+      </section>
+      <section className={"view" + (view === "sync" ? " is-active" : "")} id="view-sync">
+        {view === "sync" && <Settings section="sync" />}
+      </section>
+      <section className={"view" + (view === "backup" ? " is-active" : "")} id="view-backup">
+        {view === "backup" && <Settings section="backup" />}
+      </section>
+      <section className={"view" + (view === "mcp" ? " is-active" : "")} id="view-mcp">
+        {view === "mcp" && <Settings section="mcp" />}
+      </section>
+    </>
   );
-
-  const errCount = rows.filter((r) => r.snap && r.snap.error).length;
-  const statusText = state.loading
-    ? t("shell.syncing")
-    : errCount
-      ? t("shell.errorCount", { n: errCount })
-      : t("shell.synced");
-
-  void tick; // 语言切换重绘
 
   return (
     <ShellContext.Provider value={{ openProviderForm }}>
-      <div className="app">
-        <aside className="sidebar">
-          <div className="brand">
-            <div className="brand-mark" id="brandMark">
-              <BrandMark />
-            </div>
-            <div className="brand-text">
-              <span className="brand-name">TokenSonar</span>
-              <span className="brand-sub">{t("shell.brandSub")}</span>
-            </div>
-          </div>
-
-          <nav className="nav">
-            {navItems.map((item) => {
-              const active = view === item.key || (view === "detail" && item.key === "providers");
-              return (
+      {view === "dashboard" ? (
+        <div className="app app-home">
+          <Home />
+        </div>
+      ) : isSettings ? (
+        <div className="app app-settings">
+          <div className="settings-shell">
+            <aside className="sidebar">
+              <nav className="nav">
                 <button
-                  key={item.key}
-                  className={"nav-item" + (active ? " is-active" : "")}
-                  onClick={() => navigate(item.key)}
+                  className="nav-item sidebar-back"
+                  title={t("common.back")}
+                  onClick={() => navigate("dashboard")}
                 >
-                  <Icon name={VIEW_META[item.key].icon} />
-                  <span>{t(VIEW_META[item.key].title)}</span>
-                  {item.badge != null && <span className="nav-badge">{item.badge}</span>}
+                  <Icon name="arrowLeft" />
+                  <span>{t("settings.backHome")}</span>
                 </button>
-              );
-            })}
-          </nav>
+                {NAV_GROUPS.map((group) => (
+                  <div className="nav-group" key={group.key}>
+                    <div className="nav-group-title">{t(group.label)}</div>
+                    {group.items.map((key) => {
+                      const active = view === key;
+                      return (
+                        <button
+                          key={key}
+                          className={"nav-item" + (active ? " is-active" : "")}
+                          onClick={() => navigate(key)}
+                        >
+                          <Icon name={VIEW_META[key].icon} />
+                          <span>{t(VIEW_META[key].title)}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </nav>
 
-          <div className="sidebar-foot">
-            <div className="mini-title">{t("shell.accounts")}</div>
-            <div className="mini-list" id="sidebarProviders">
-              {rows.length === 0 ? (
-                <div style={{ padding: "6px 12px", fontSize: 11.5, color: "var(--text-mute)" }}>
-                  {t("shell.noAccounts")}
+              <div className="sidebar-foot">
+                <div className="app-meta">
+                  <span id="metaVersion">v{appVersion}</span>
                 </div>
-              ) : (
-                rows.map(({ provider: p, snap }) => {
-                  const off = p.enabled === false;
-                  const err = !off && snap && snap.error;
-                  const cls = "mini-dot" + (off ? " is-off" : err ? " is-error" : "");
-                  const accent = p.accent || "#4d6bfe";
-                  const bal =
-                    snap && snap.balance != null ? fmt.money(snap.balance, snap.currency || p.currency) : "—";
-                  return (
-                    <button
-                      key={p.id}
-                      className="mini-item"
-                      title={p.name}
-                      onClick={() => navigate("detail", p.id)}
-                    >
-                      <span
-                        className={cls}
-                        style={
-                          off || err
-                            ? undefined
-                            : { background: accent, boxShadow: "0 0 0 3px " + accent + "22" }
-                        }
-                      />
-                      <span className="mini-name">{p.name}</span>
-                      <span className="mini-value">{bal}</span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-            <div className="app-meta">
-              <span id="metaStatus">{statusText}</span>
-              <span id="metaVersion">v{(state.appInfo && state.appInfo.version) || "0.1.0"}</span>
-            </div>
-          </div>
-        </aside>
-
-        <main className="main">
-          <header className="topbar">
-            <div className="topbar-left">
-              <h1 id="viewTitle">{title}</h1>
-              <span className="subtitle" id="viewSubtitle">
-                {t(meta.sub)}
-              </span>
-            </div>
-
-            <div className="topbar-right">
-              <div className="search">
-                <span id="searchIcon">
-                  <Icon name="search" />
-                </span>
-                <input
-                  id="searchInput"
-                  spellCheck={false}
-                  value={state.search}
-                  placeholder={t(view === "pricing" ? "shell.searchPricing" : "shell.search")}
-                  onChange={(e) => setSearch(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") setSearch("");
-                  }}
-                />
               </div>
-              <button
-                className={"btn" + (state.loading ? " is-loading" : "")}
-                id="btnRefresh"
-                title={t("shell.refreshAll")}
-                onClick={() => store.refreshAll()}
-              >
-                {state.loading ? (
-                  <>
-                    <span className="spinner" />
-                    <span>{t("shell.syncingBtn")}</span>
-                  </>
-                ) : (
-                  <>
-                    <Icon name="refresh" />
-                    <span>{t("shell.refreshAll")}</span>
-                  </>
-                )}
-              </button>
-              <button className="btn btn-primary" id="btnAdd" onClick={() => openProviderForm(null)}>
-                <Icon name="plus" />
-                <span>{t("shell.add")}</span>
-              </button>
-              <button
-                className="btn btn-icon btn-ghost"
-                id="btnTheme"
-                title={t("shell.toggleTheme")}
-                onClick={toggleTheme}
-              >
-                <Icon name={document.documentElement.getAttribute("data-theme") === "light" ? "sun" : "moon"} />
-              </button>
-            </div>
-          </header>
+            </aside>
 
-          <div className="content" id="content">
-            <section className={"view" + (view === "dashboard" ? " is-active" : "")} id="view-dashboard">
-              {view === "dashboard" && <Dashboard />}
-            </section>
-            <section className={"view" + (view === "providers" ? " is-active" : "")} id="view-providers">
-              {view === "providers" && <Providers />}
-            </section>
-            <section className={"view" + (view === "pricing" ? " is-active" : "")} id="view-pricing">
-              {view === "pricing" && <Pricing />}
-            </section>
-            <section className={"view" + (view === "speedtest" ? " is-active" : "")} id="view-speedtest">
-              {view === "speedtest" && <SpeedTest />}
-            </section>
-            <section className={"view" + (view === "detail" ? " is-active" : "")} id="view-detail">
-              {view === "detail" && <Detail />}
-            </section>
-            <section className={"view" + (view === "settings" ? " is-active" : "")} id="view-settings">
-              {view === "settings" && <Settings />}
-            </section>
+            <main className="main">
+              <div className="settings-page-head">
+                <h1 id="viewTitle">{title}</h1>
+                <span id="viewSubtitle">{t(meta.sub)}</span>
+              </div>
+              <div className="content" id="content">
+                {viewSections}
+              </div>
+            </main>
           </div>
-        </main>
-      </div>
+        </div>
+      ) : (
+        <div className="app">
+          <main className="main">
+            <header className="topbar">
+              <div className="topbar-left">
+                <button
+                  className="btn btn-icon btn-ghost"
+                  title={t("common.back")}
+                  onClick={() => navigate("dashboard")}
+                >
+                  <Icon name="arrowLeft" />
+                </button>
+                <div className="topbar-titles">
+                  <h1 id="viewTitle">{title}</h1>
+                  <span className="subtitle" id="viewSubtitle">
+                    {t(meta.sub)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="topbar-right">
+                {view === "pricing" && (
+                  <div className="search">
+                    <span id="searchIcon">
+                      <Icon name="search" />
+                    </span>
+                    <input
+                      id="searchInput"
+                      spellCheck={false}
+                      value={state.search}
+                      placeholder={t("shell.searchPricing")}
+                      onChange={(e) => setSearch(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") setSearch("");
+                      }}
+                    />
+                  </div>
+                )}
+                <button
+                  className="btn btn-icon btn-ghost"
+                  id="btnTheme"
+                  title={t("shell.toggleTheme")}
+                  onClick={toggleTheme}
+                >
+                  <Icon name={themeIcon} />
+                </button>
+              </div>
+            </header>
+
+            <div className="content" id="content">
+              {viewSections}
+            </div>
+          </main>
+        </div>
+      )}
 
       <ProviderFormModal
         open={formOpen}

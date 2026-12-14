@@ -21,7 +21,7 @@
 | **Dashboard 总览** | 侧边栏「总览」 | 所有账号的聚合统计 + 趋势 + 分布 + 排行 | 已实现 |
 | **厂商列表** | 侧边栏「厂商」 | CC Switch 风格卡片列表，点击进入详情 | 已实现 |
 | **厂商详情** | 列表卡片 / 侧边栏账号名 | 单家完整用量明细 | 已实现 |
-| **大模型测速** | 侧边栏「测速」 | 首 Token 延迟（TTFT）与生成吞吐，支持厂商预设与自定义接口 | 已实现 |
+| **大模型测速** | 侧边栏「测速」 | 首 Token 延迟（TTFT）与生成吞吐，支持已录入账号与自定义接口 | 已实现 |
 | **设置** | 侧边栏「设置」 | 主题、货币、自动刷新、数据目录 | 已实现 |
 | **添加 / 编辑账号弹窗** | 顶栏「添加账号」 / 卡片编辑按钮 | 类型选择 + 凭证表单 + 连通性测试 | 已实现 |
 
@@ -73,7 +73,7 @@
 - **筛选**：全部 / DeepSeek / New API / GLM / 火山方舟 / 异常 / 已停用
 - **百炼账单模式卡片**：展示阿里云账户级可用额度、当月已出账费用与可识别的账单 Token；不把月账单当作今日实时用量，缺失指标不估算。
 - **搜索**：顶栏搜索框，支持按账号名、站点地址、备注、模型名过滤
-- 侧边栏同步展示账号小列表（带状态点 + 余额），点击直达详情
+- 侧边栏同步展示账号小列表（状态点 + 凭证类型标签 AKSK / API Key / 系统令牌 + 余额），点击直达详情
 
 ---
 
@@ -488,18 +488,20 @@ Token 过期时错误提示会引导回到「登录获取」重新授权。
 
 | 项目 | 说明 |
 | --- | --- |
-| 凭证来源 | 厂商预设（DeepSeek / GLM / Kimi / 硅基流动 / MiniMax / 百炼 / 火山方舟 / OpenAI / Anthropic / Gemini / xAI 等，选中后自动填入协议与完整端点）或自定义 / 中转站接口 + API Key + 模型 ID |
-| 接口协议 | 可选 **OpenAI 兼容 / OpenAI Responses / Anthropic / Gemini**：决定请求体格式、鉴权头（Bearer / `x-api-key` / `x-goog-api-key`）与流式解析；选择厂商预设时自动切换 |
-| 接口地址 | 选择厂商后**自动填入完整端点**，仍可手动修改（修改后厂商回到「自定义 / 中转站」）；**地址按原样使用，不自动补全路径**，校验必须以 `http://` 或 `https://` 开头，占位符随协议切换 |
+| 模型来源 | 两种模式：**已录入账号**（只列出支持对话调用且保存了 API Key 的账号：DeepSeek / GLM / Kimi / New API，自动复用该账号接口地址与凭证；仅登录授权的账号不可选）或**自定义接口**（厂商预设 + 协议 + 地址 + API Key，适合未录入的厂商 / 中转站） |
+| 模型选择 | 账号模式下打开页面即读取该账号的模型列表，默认选中第一个；可从列表直接选择，也可手填其它模型 ID，右上角按钮可重新读取；列表读取失败时退化为纯手填 |
+| 接口协议 | 可选 **OpenAI 兼容 / OpenAI Responses / Anthropic / Gemini**：决定请求体格式、鉴权头（Bearer / `x-api-key` / `x-goog-api-key`）与流式解析；选择厂商预设时自动切换（账号模式固定 OpenAI 兼容） |
+| 接口地址 | 自定义模式填**接口基址即可**，后端按协议补全路径（如 `https://api.deepseek.com` → `/v1/chat/completions`、`…/api/paas/v4` → `…/chat/completions`）；**完整端点原样使用**。Gemini 的模型写在 URL 中，始终以模型输入为准替换，避免预设里的旧模型生效；校验必须以 `http://` 或 `https://` 开头 |
 | 请求参数 | OpenAI 协议带 `stream: true` + `stream_options.include_usage`（返回 400/422 时自动去掉该参数重试一次）；Responses 协议用 `input` + `max_output_tokens`，解析 `response.output_text.delta` 与 `response.completed.usage`；Anthropic 带 `anthropic-version: 2023-06-01`；Gemini 用 `contents` + `generationConfig.maxOutputTokens` |
 | 提示词 | 默认提示词「请用大约 200 字介绍一下你自己，输出中文。」**预填进输入框**，可直接修改，切换语言时同步（用户改过则不覆盖） |
 | 最大输出 | 预设档位 **64 / 128 / 256 / 512 / 1024**，点击即可切换，默认 256 |
 | 指标 | TTFT（首个 delta 到达耗时）、总耗时、生成阶段耗时、输出 Token、输入 Token（接口返回 usage 时）、吞吐 = 输出 Token / 生成阶段耗时 |
 | Token 估算 | 未返回 usage 时按字符估算：CJK 字符 ≈ 1 token，其他字符每 4 个 ≈ 1 token，结果标记为估算值 |
 | 非流式兜底 | 服务端忽略 `stream` 返回整体 JSON 时按协议解析（Gemini 可能返回 JSON 数组，逐条合并）并在界面提示「非流式」 |
-| 历史记录 | 当前会话内保留最近 10 次结果（不落库），来源列显示所选厂商名或「自定义」 |
+| 历史记录 | 当前会话内保留最近 10 次结果（不落库），来源列显示所选账号名、厂商预设名或「自定义」 |
+| 结果展示 | 卡片头部标注来源与「估算」标记，正文首行给出实际请求端点，便于排查地址问题 |
 
-实现：后端 `src-tauri/src/speedtest.rs`（流式读取 + SSE 解析）+ `commands::speed_test`；前端 `ui/src/views/SpeedTest.tsx`（厂商预设表 `VENDOR_PRESETS`），样式在 `ui/src/styles/views.css` 的 `.speed-*`。
+实现：后端 `src-tauri/src/speedtest.rs`（端点补全 + 流式读取 + SSE 解析）+ `commands::speed_test`（账号模式复用 `providers::chat_url` / `api_token`，自定义模式原样接收地址与 Key）+ `commands::list_provider_models`；前端 `ui/src/views/SpeedTest.tsx`（账号 / 自定义双模式，厂商预设表 `VENDOR_PRESETS`），样式在 `ui/src/styles/views.css` 的 `.speed-*`。
 
 ---
 

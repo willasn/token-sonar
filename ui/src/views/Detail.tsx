@@ -15,7 +15,7 @@ import { AreaChart } from "../components/charts";
 import { useStore, type Metric } from "../state/store";
 import { useUi } from "../components/ui";
 import { useShell } from "../App";
-import { providerInfo, billingTokens, usageValue, MODE_INFO, type AccessModeKey } from "../lib/kinds";
+import { providerInfo, billingTokens, usageValue, credentialType, MODE_INFO, type AccessModeKey } from "../lib/kinds";
 import type { ApiKeyInfo, ProviderConfig } from "../types";
 
 const SEGMENTS: { key: Metric; label: string }[] = [
@@ -78,7 +78,7 @@ export function Detail() {
             <Icon name="alert" />
           </div>
           <h3>{t("detail.notFound")}</h3>
-          <button className="btn" onClick={() => navigate("providers")}>
+          <button className="btn" onClick={() => navigate("dashboard")}>
             {t("detail.backList")}
           </button>
         </div>
@@ -146,7 +146,7 @@ export function Detail() {
     try {
       await removeProvider(p.id);
       toast(t("common.deleted"), "ok");
-      navigate("providers");
+      navigate("dashboard");
     } catch (e) {
       toast(errMsg(e), "error");
     }
@@ -443,7 +443,7 @@ export function Detail() {
       ? [{
           id: "credential_" + p.id,
           name,
-          keyType: isAksk ? "aksk" : info.credentialType || "api",
+          keyType: credentialType(info),
           masked: (isAksk ? p.accessKeyId : secret)
             ? (isAksk ? p.accessKeyId! : secret!).slice(0, 3) + "****" + (isAksk ? p.accessKeyId! : secret!).slice(-4)
             : null,
@@ -546,7 +546,7 @@ export function Detail() {
     <>
       <div className="card">
         <div className="detail-head">
-          <button className="detail-back" onClick={() => navigate("providers")}>
+          <button className="detail-back" onClick={() => navigate("dashboard")}>
             <Icon name="arrowLeft" />
             {t("common.back")}
           </button>

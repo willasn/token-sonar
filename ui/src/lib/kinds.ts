@@ -430,6 +430,20 @@ export function providerInfo(provider: { kind: string; planType?: ProviderConfig
   return info.plans && provider.planType ? { ...info, ...PLAN_INFO[provider.planType] } : info;
 }
 
+/** 凭证类型：AKSK / API Key / 系统令牌，列表里单独一列展示 */
+export type CredentialType = "api" | "aksk" | "system";
+
+export const CREDENTIAL_INFO: Record<CredentialType, { label: string }> = {
+  aksk: { label: "home.credentialAksk" },
+  api: { label: "home.credentialApi" },
+  system: { label: "home.credentialSystem" },
+};
+
+export function credentialType(info: KindInfo): CredentialType {
+  if (info.akSk) return "aksk";
+  return info.credentialType || "api";
+}
+
 export const KIND_ORDER: ProviderKind[] = ["deepseek", "newapi", "glm", "volcengine", "kimi", "bailian", "hunyuan", "mimo", "minimax", "siliconflow", "stepfun", "pangu", "ppio", "opencodego", "openai", "anthropic", "gemini", "xai"];
 
 /** 一级渠道类型的两个大类：国内 / 国际（按 KIND_INFO.region 自动归组） */

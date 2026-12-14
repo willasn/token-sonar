@@ -14,14 +14,15 @@
       {
         "label": "main",
         "title": "TokenSonar",
-        "width": 1280,
-        "height": 840,
-        "minWidth": 1040,
-        "minHeight": 680,
+        "width": 540,
+        "height": 400,
+        "minWidth": 420,
+        "minHeight": 320,
         "resizable": true,
         "fullscreen": false,
         "center": true,
-        "theme": "Dark"
+        "theme": "Dark",
+        "dragDropEnabled": false
       }
     ],
     "security": {

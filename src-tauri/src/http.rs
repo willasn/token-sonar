@@ -85,7 +85,7 @@ impl Http {
             .headers(Self::headers_with(bearer, cookie, extra))
             .send()
             .await
-            .map_err(|e| format!("请求失败: {}", shorten(&e.to_string())))?;
+            .map_err(|e| net_error(&e))?;
         Self::parse(res).await
     }
 
@@ -104,7 +104,7 @@ impl Http {
             .json(body)
             .send()
             .await
-            .map_err(|e| format!("请求失败: {}", shorten(&e.to_string())))?;
+            .map_err(|e| net_error(&e))?;
 
         let set_cookie = res
             .headers()
@@ -150,7 +150,7 @@ impl Http {
             .json(body)
             .send()
             .await
-            .map_err(|e| format!("请求失败: {}", shorten(&e.to_string())))?;
+            .map_err(|e| net_error(&e))?;
 
         if !res.status().is_success() {
             let status = res.status();
@@ -203,7 +203,7 @@ impl Http {
         let res = req
             .send()
             .await
-            .map_err(|e| format!("请求失败: {}", shorten(&e.to_string())))?;
+            .map_err(|e| net_error(&e))?;
         let status = res.status().as_u16();
         let text = res.text().await.map_err(|e| format!("读取响应失败: {e}"))?;
 
@@ -219,7 +219,23 @@ impl Http {
 
 fn shorten(s: &str) -> String {
     let s = s.replace('\n', " ");
-    s.chars().take(160).collect()
+    s.chars().take(240).collect()
+}
+
+/// 网络错误只打印 `error sending request for url (...)`，看不到底层原因
+/// （DNS、连接被拒、握手失败、超时），这里把错误链一并带出来，便于排查。
+fn net_error(e: &reqwest::Error) -> String {
+    let mut msg = e.to_string();
+    let mut source = std::error::Error::source(e);
+    while let Some(s) = source {
+        let part = s.to_string();
+        if !part.is_empty() && !msg.contains(&part) {
+            msg.push_str(": ");
+            msg.push_str(&part);
+        }
+        source = s.source();
+    }
+    format!("请求失败: {}", shorten(&msg))
 }
 
 /// 拼接站点地址与 API 路径，容忍结尾斜杠、缺协议等情况。
@@ -236,3 +252,4 @@ pub fn join_url(base: &str, path: &str) -> String {
     };
     format!("{base}{path}")
 }
+
