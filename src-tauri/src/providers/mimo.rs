@@ -16,9 +16,7 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::http::Http;
-use crate::models::{
-    DailyUsage, Metric, ModelUsage, PeriodUsage, ProviderConfig, UsageSnapshot,
-};
+use crate::models::{DailyUsage, Metric, ModelUsage, PeriodUsage, ProviderConfig, UsageSnapshot};
 use crate::providers::util::*;
 
 fn platform_url(cfg: &ProviderConfig, path: &str) -> String {
@@ -46,7 +44,10 @@ fn date_range(days: usize) -> (String, String) {
     use chrono::{Duration, Utc};
     let end = Utc::now().date_naive();
     let start = end - Duration::days(days.min(31) as i64 - 1);
-    (start.format("%Y-%m-%d").to_string(), end.format("%Y-%m-%d").to_string())
+    (
+        start.format("%Y-%m-%d").to_string(),
+        end.format("%Y-%m-%d").to_string(),
+    )
 }
 
 fn rows(v: &Value) -> Vec<Value> {
@@ -198,7 +199,10 @@ fn apply_balance(snap: &mut UsageSnapshot, v: &Value) {
             });
         }
     }
-    if let Some(ok) = v.get("isAvailable").or_else(|| v.get("is_available")).and_then(|b| b.as_bool())
+    if let Some(ok) = v
+        .get("isAvailable")
+        .or_else(|| v.get("is_available"))
+        .and_then(|b| b.as_bool())
     {
         snap.metrics.push(Metric {
             label: "余额可用状态".to_string(),
@@ -233,13 +237,16 @@ fn apply_usage(snap: &mut UsageSnapshot, list: &[Value]) {
     };
 
     for r in list {
-        let Some(date) = pick_string(r, &["date"]) else { continue };
+        let Some(date) = pick_string(r, &["date"]) else {
+            continue;
+        };
         if !window_start.is_empty() && date < window_start {
             continue;
         }
         let cost = pick_f64(r, &["consumedAmount", "consumed_amount"]).unwrap_or(0.0);
         let requests = pick_f64(r, &["requestCount", "request_count"]).unwrap_or(0.0);
-        let is_plugin = pick_string(r, &["resourceType", "resource_type"]).as_deref() == Some("plugin");
+        let is_plugin =
+            pick_string(r, &["resourceType", "resource_type"]).as_deref() == Some("plugin");
         let tokens = pick_f64(r, &["totalTokens", "total_tokens"]).unwrap_or(0.0);
 
         let day = days.entry(date.clone()).or_insert(DailyUsage {
@@ -339,7 +346,9 @@ fn apply_billing(snap: &mut UsageSnapshot, list: &[Value]) {
     let mut gift = 0.0;
     let mut paid = 0.0;
     for r in list {
-        let Some(date) = pick_string(r, &["date"]) else { continue };
+        let Some(date) = pick_string(r, &["date"]) else {
+            continue;
+        };
         if !date.starts_with(&month_key) {
             continue;
         }
@@ -368,7 +377,10 @@ fn apply_billing(snap: &mut UsageSnapshot, list: &[Value]) {
 // 手动录入的 API Keys
 // ---------------------------------------------------------------------------
 
-fn merge_keys(remote: Vec<crate::models::ApiKeyInfo>, cfg: &ProviderConfig) -> Vec<crate::models::ApiKeyInfo> {
+fn merge_keys(
+    remote: Vec<crate::models::ApiKeyInfo>,
+    cfg: &ProviderConfig,
+) -> Vec<crate::models::ApiKeyInfo> {
     let mut out: Vec<crate::models::ApiKeyInfo> = Vec::new();
     let mut seen = std::collections::HashSet::new();
 
@@ -513,22 +525,25 @@ mod tests {
         let mut snap = UsageSnapshot::empty(&cfg());
         snap.currency = "CNY".into();
         let today = today_str();
-        let list = vec![json!({
-            "date": today,
-            "resource_type": "model",
-            "name": "mimo-v2.6-pro",
-            "currency": "CNY",
-            "consumed_amount": "0.012345",
-            "total_tokens": 1000,
-            "request_count": 2
-        }), json!({
-            "date": today,
-            "resource_type": "plugin",
-            "name": "web-search",
-            "currency": "CNY",
-            "consumed_amount": "0.000500",
-            "request_count": 1
-        })];
+        let list = vec![
+            json!({
+                "date": today,
+                "resource_type": "model",
+                "name": "mimo-v2.6-pro",
+                "currency": "CNY",
+                "consumed_amount": "0.012345",
+                "total_tokens": 1000,
+                "request_count": 2
+            }),
+            json!({
+                "date": today,
+                "resource_type": "plugin",
+                "name": "web-search",
+                "currency": "CNY",
+                "consumed_amount": "0.000500",
+                "request_count": 1
+            }),
+        ];
         apply_usage(&mut snap, &list);
         assert_eq!(snap.days.len(), 1);
         assert_eq!(snap.models.len(), 1);

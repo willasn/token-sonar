@@ -105,7 +105,7 @@
 | **GLM / Z.ai** | `api` | 开放平台 API Key | 默认 `https://open.bigmodel.cn`（海外 `https://api.z.ai`），可改 | 账户汇总接口：余额、累计充值 / 累计消费；套餐额度接口：套餐等级、5 小时 / 周 / MCP 额度使用率与重置时间（不提供逐日用量） |
 | **Kimi / 月之暗面** | `api` | 对应站点的官方 API Key（两站 Key 独立） | 国内 `https://api.moonshot.cn`（默认，CNY）；国际 `https://api.moonshot.ai`（USD），仅支持这两个官方余额端点 | 官方余额接口：可用余额（`available_balance`）、代金券余额（`voucher_balance`）、现金余额（`cash_balance`）；不提供逐日费用、Token、请求数或模型统计，不提供本地台账 |
 | **腾讯混元 / TokenHub** | `api` | 腾讯云 SecretId + SecretKey（AK/SK，非模型 API Key） | 默认 `https://tokenhub.tencentcloudapi.com`，固定广州官方管控面 | 腾讯云整体余额（非混元专属）、今日 / 本月 TokenHub 账户与模型 Token（含其他模型，非按量账单费用）；仅可见企业版 `enterprise` credits / `enterprise-auto` tokens。个人 Coding Plan、通用 / Hy Token Plan 额度当前公开接口不可读取 |
-| **阿里云百炼** | `api`，按套餐配置 | BSS / Token Plan 团队：阿里云 AK/SK；个人 / Coding：明确绑定官方 CLI 控制台 Profile | 固定中国站 BSS 或北京 ModelStudio 管控面 | BSS 账户余额及已出账费用 / Token；团队当前订阅席位与共享包 Credits（非货币 / Token）；Coding 三周期调用次数；个人独立 Harness 权益，个人月 Credits 未知 |
+| **阿里云百炼** | `api`（BSS / 团队 / 个人 CLI / Coding）、`login`（个人登录凭证） | BSS / Token Plan 团队：阿里云 AK/SK；个人：百炼控制台登录凭证（Cookie 或 Console access_token）或官方 CLI Profile；Coding：官方 CLI Profile | 固定中国站 BSS、北京 ModelStudio 或百炼控制台网关 | BSS 账户余额及已出账费用 / Token；团队当前订阅席位与共享包 Credits（非货币 / Token）；个人登录凭证读取 5 小时 / 周 / 月用量百分比与重置时间，个人 CLI 读取独立 Harness 权益；Coding 三周期调用次数 |
 | **火山方舟** | `api` | Access Key ID + Secret Access Key（AK/SK） | 默认 `https://ark.cn-beijing.volcengineapi.com`，可改（只用于推导签名地域） | 管控面 OpenAPI（AK/SK 签名）：费用中心余额（可用 / 现金 / 冻结 / 欠费 / 信控额度）、Coding Plan 与 Agent Plan 套餐档位与有效期、套餐用量限额（Agent Plan 的 AFP 窗口 / Coding Plan 的 5 小时、周、月使用率）、已开通模型、Coding Plan 可用模型（不提供逐日用量） |
 | **小米 MiMo** | `api` | 开放平台 API Key（`sk-`，控制台「API Keys」创建） | 默认 `https://api.xiaomimimo.com`，可改 | 官方账务查询 OpenAPI（V2.2.0，2026-11-03 上线，Bearer 鉴权）：`/v1/platform/balance` 现金 / 赠金 / 冻结 / 授信余额与币种；`/v1/platform/usage/daily` 按日按模型 / 插件的折后消费、请求数、Token 明细；`/v1/platform/billing/daily` 按日账单（原价 / 折扣减免 / 赠金抵扣 / 实付）。日期为 UTC 自然日闭区间、跨度 ≤ 31 天、最早可查 2026-09-01；Token Plan 套餐余量、账号信息与 API Key 列表官方未开放接口 |
 | **MiniMax** | `api` | 开放平台 API Key（按量付费 Key 以 `sk-api-` 开头；订阅 Key 用于 Token Plan / Coding Plan，两套 Key 不通用） | 国内 `https://api.minimaxi.com`（默认，CNY）；海外 `https://api.minimax.io`（USD），仅支持这两个官方端点 | 按量付费：`/account/query_balance` 读可用余额、现金、代金券、授信、欠费；订阅：`/v1/token_plan/remains`（回退 `/v1/coding_plan/remains`、`{platform}/v1/api/openplatform/coding_plan/remains`）读各模型家族 5 小时 / 周窗口用量与重置时间。Key 类型按前缀自动识别，无需 GroupId / AK/SK / 登录；不提供逐日用量、账单明细与 API Key 列表 |
@@ -137,7 +137,8 @@ New API 已移除「登录授权」链路，历史登录型配置会被 `normali
   - GLM `api`：**API Key**，智谱开放平台创建，用于读取账户余额与套餐额度（无登录授权方式）
   - Kimi `api`：**API Key**，按官方站点分别创建（国内站 CNY、国际站 USD，Key 不通用），仅支持两站官方余额端点（无登录授权及服务端用量统计）
   - 腾讯混元 / TokenHub `api`：**SecretId（AK）+ SecretKey（SK）**，分别保存为 `accessKeyId` / `accessKeySecret`；复用 `KIND_INFO.akSk` 双字段，字段标签由元数据指定。只存本机，需费用中心与 TokenHub 对应 CAM 只读权限；固定广州，无登录授权或三套餐接入模式。
-  - 阿里云百炼 `api`：套餐下拉区分默认 BSS、Token Plan 团队 / 个人、Coding Plan；BSS 与团队使用 **阿里云 AccessKey ID + AccessKey Secret**，非百炼 API Key。BSS 固定中国站，只读权限最小集为 `bssapi:DescribeInstanceBill` 与 `bss:DescribeAcccount`，`Resource: "*"`（`Acccount` 为官方拼写）；团队固定北京 ModelStudio 管控面，权限为 `AliyunTokenPlanReadOnlyAccess`。个人 / Coding 可保存可选 API Key，但测试和刷新明确返回未接入，不发送推理请求。
+  - 阿里云百炼 `api`：套餐下拉区分默认 BSS、Token Plan 团队 / 个人、Coding Plan；BSS 与团队使用 **阿里云 AccessKey ID + AccessKey Secret**，非百炼 API Key。BSS 固定中国站，只读权限最小集为 `bssapi:DescribeInstanceBill` 与 `bss:DescribeAcccount`，`Resource: "*"`（`Acccount` 为官方拼写）；团队固定北京 ModelStudio 管控面，权限为 `AliyunTokenPlanReadOnlyAccess`。Token Plan 个人版另有 `login` 登录授权：在系统默认浏览器完成阿里云登录，通过本机回环回调获取 Console access_token，读取 5 小时 / 周 / 月用量百分比（不改用 API Key，不调用推理）；`api` 模式仍绑定 CLI Profile 读取 Harness 权益。Coding 仅 `api` 模式。
+  - 阿里云百炼 `login`（Token Plan 个人版）：**百炼控制台访问令牌**，点击「登录获取」用系统默认浏览器打开 `bailian.console.aliyun.com/console-login`，登录页完成阿里云登录后通过 `127.0.0.1` 本机回环回调回传 `access_token`（带随机 `state` 校验），App 再用该令牌实际请求一次用量接口验证后回填；仅存本机，不要求用户手动填写，不打印原始令牌。后端自动识别 Cookie / Console access_token：登录回调得到的令牌以 Bearer 直接请求 `/cli/api.json` 网关；手动粘贴的 Cookie 先读取控制台页面 `SEC_TOKEN` 再请求 `data/api.json` 网关。返回百分比与重置时间，不推算 Credits 绝对数。
   - 火山方舟 `api`：**Access Key ID + Secret Access Key** 两个字段，火山引擎控制台「API 访问密钥」创建；
     只保存本机，密钥需具备费用中心（billing）与方舟（ark）的只读权限（方舟管控面只认 AK/SK 签名，不支持方舟 API Key）
   - OpenCode Go `api`：**个人 API Key**（`sk-opencode-` 开头），在 OpenCode 控制台创建，
@@ -161,7 +162,9 @@ New API 已移除「登录授权」链路，历史登录型配置会被 `normali
 - 已移除「用户名 + 密码」表单入口：登录常有人机验证，服务端直连接口过不去，DeepSeek 统一走弹窗登录
   （账号密码直连仅作为后端能力保留，UI 未暴露）；New API 只保留系统访问令牌，不再有网页登录授权
 
-### 6.3 外置登录窗口（仅 DeepSeek）
+平台登录可能出现短信验证码、滑块等人机验证，服务端接口无法完成，因此改为开一个真实窗口让用户自己登录：
+
+> 百炼 Token Plan 个人版的「登录授权」改用系统默认浏览器：点击「登录获取」后 App 在 `127.0.0.1` 临时端口启动一次性回调服务，打开 `bailian.console.aliyun.com/console-login?notice=127.0.0.1:<端口>?state=<随机值>`；用户完成阿里云登录后，登录页通过本机回环 POST 回传 Console `access_token`（带 `state` 校验与 CORS 预检），App 用实际用量接口验证通过后回填；不需要用户手工复制 Token，也不再使用内置登录窗口。
 
 平台登录可能出现短信验证码、滑块等人机验证，服务端接口无法完成，因此改为开一个真实窗口让用户自己登录：
 
@@ -379,7 +382,8 @@ Token 过期时错误提示会引导回到「登录获取」重新授权。
 - **Token Plan 团队版**：AK/SK + `AliyunTokenPlanReadOnlyAccess`，固定 `https://modelstudio.cn-beijing.aliyuncs.com`，GET `/tokenplan/subscription/stats`（`GetSubscriptionStats`）与分页 `/tokenplan/subscription/shared-packages`（`ListSubscriptionSharedPackages`），版本 `2026-02-10`、ACS3-HMAC-SHA256。展示席位类型汇总 Credits、共享包 CREDITS、官方刷新 / 周期结束时间与订阅到期时间；不乘席位数、不再累加席位明细，不将 Credits 填入货币余额或 Token 数。共享包失败保留席位统计并提示额度不完整；未知字段不补零。
 - **Coding Plan 实际查询**：官方 `bailian-cli 2.1.0` 公开源码与 npm 包确认 `bl usage coding-plan --output json`：`per5Hour` / `perWeek` / `perBillMonth` 各有 `usedQuota`、`totalQuota`、`resetTime`（毫秒）；已用/总量为模型调用次数，非 Credits、非 Token、非自然月费用。Rust 本地非 shell 子进程执行，未知/无订阅/零总量不补零，部分窗口保留有效额度并提示缺失；fetch / probe 均走实际只读查询。
 - **明确账号绑定**：个人 / Coding 必填 `cliProfile`，用户自行安装 `npm install -g bailian-cli@2.1.0`，再手动执行 `bl auth login --console --config <profile>`；查询明确指定 Profile 的控制台账号，既有 Provider API Key 不参与查询或账号验证。不自动选择全局激活账号、不自动登录/安装、不读取或打印凭据、不调用推理。CLI 需在应用 PATH 中；检查 2.x 且至少 2.1.0，未来主版本拒绝；请求超时 15 秒、单进程 25 秒、stdout/stderr 各 256 KiB 上限，退出/取消终止子进程，错误仅静态脱敏提示，凭据不进 argv。
-- **Token Plan 个人版部分接入与确切限制**：实际执行 `bl token-plan harness-quota --output json`，解析 `items` 的 `status`、`quotaUnit`、`totalQuota`、`availableQuota`、`instanceEndTime`，只展示已发放且单位已知的独立 Harness 权益，不累加为月套餐 Credits。官方 `bl usage token-plan` 仅输出 `per5HourPercentage` / `per1WeekPercentage` 及 reset 时间，公开 CLI 2.1.0 未提供 2026-09-22 后个人版月 Credits；月 Credits 明确未知并提示控制台，不能把旧比例或 Harness 当作个人月额度。Harness 空或无有效额度不宣称查询成功；返回有效 Harness 时 probe 也明确部分成功。Mock 仅虚构演示，不执行 CLI、不验证真实账号。
+- **Token Plan 个人版（登录凭证）**：`login` 接入方式使用百炼控制台登录凭证读取 `POST https://bailian-cs.console.aliyun.com`（中国站北京，`action=BroadScopeAspnGateway&product=sfm_bailian`）的 `/tokenplan/personal/api/v2/usage`：Cookie 先读取 `https://bailian.console.aliyun.com/cn-beijing?tab=plan` 页面 `SEC_TOKEN` 再走 `/data/api.json`；Console access_token 直接以 Bearer 走 `/cli/api.json`。解析 `DataV2.data.data` 的 `per5HourPercentage` / `per1WeekPercentage` / `per1MonthPercentage` 与对应重置时间（毫秒），0~1 比例换算为百分比展示，不推算 Credits 绝对数；仅返回存在的窗口，缺失窗口不补零。`NotLogined` / 401/403 提示登录凭证过期，`Team.NotAuthorised` 提示加入百炼业务空间。
+- **Token Plan 个人版 CLI（api 模式保留）**：实际执行 `bl token-plan harness-quota --output json`，解析 `items` 的 `status`、`quotaUnit`、`totalQuota`、`availableQuota`、`instanceEndTime`，只展示已发放且单位已知的独立 Harness 权益，不累加为月套餐 Credits。官方 `bl usage token-plan` 仅输出 `per5HourPercentage` / `per1WeekPercentage` 及 reset 时间，不提供 2026-09-22 后个人版月 Credits；月 Credits 明确未知并提示控制台，不能把旧比例或 Harness 当作个人月额度。Harness 空或无有效额度不宣称查询成功；返回有效 Harness 时 probe 也明确部分成功。Mock 仅虚构演示，不执行 CLI、不验证真实账号。
 - **CLI 契约证据**：[官方用量文档](https://help.aliyun.com/zh/model-studio/cli/usage-quota)、[安装鉴权](https://help.aliyun.com/zh/model-studio/cli/installation)、[Coding JSON 源码](https://github.com/modelstudioai/cli/blob/main/packages/commands/src/commands/usage/coding-plan.ts)、[个人旧比例源码](https://github.com/modelstudioai/cli/blob/main/packages/commands/src/commands/usage/token-plan.ts)、[Harness 源码](https://github.com/modelstudioai/cli/blob/main/packages/commands/src/commands/token-plan/harness-quota.ts)。
 
 - **公开只读接口**：AK/SK 签名调用固定中国站 BSS `https://business.aliyuncs.com`；`QueryAccountBalance` 读取阿里云账户级可用额度与现金余额，**不是百炼专属余额**。
@@ -563,7 +567,7 @@ Token 过期时错误提示会引导回到「登录获取」重新授权。
    可在设置中调整「积分兑换比」或改用 Token 认证。
 5. **Git 同步以远端分支为基线**：同步会先拉取远端备份再合并推送；https 走内置引擎（无需安装 Git），git@ / ssh:// 需本机 `git` 命令行。合并是并集语义——本机已删除但远端仍存在的账号会再被拉回来；应用设置始终以远端为准，「不含账号密码 / API Key」模式下本机凭证不会被远端覆盖。
 6. 未实现：用量预警阈值、CSV 导出、按时间区间筛选、多账号分组。
-7. **百炼 BSS 账单模式（另支持 Token Plan 团队额度、CLI Coding 三周期调用次数及个人 Harness 权益；个人月 Credits 未知）**：账户余额非百炼余额；费用约延迟 24 小时、实例约延迟 48 小时，当月非最终；无实时请求数、逐日用量、免费额度剩余，未知模型 / 用量不估算，不明单位保留原单位。
+7. **百炼 BSS 账单模式（另支持 Token Plan 团队额度、Coding 三周期调用次数、个人版登录凭证用量百分比 / CLI Harness 权益）**：账户余额非百炼余额；费用约延迟 24 小时、实例约延迟 48 小时，当月非最终；无实时请求数、逐日用量、免费额度剩余，未知模型 / 用量不估算，不明单位保留原单位。个人版登录凭证接口只返回 5 小时 / 周 / 月用量百分比与重置时间，不提供 Credits 绝对数。
 
 ---
 

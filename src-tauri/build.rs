@@ -33,6 +33,7 @@ const COMMANDS: &[&str] = &[
     "auto_update_check",
     "auto_update_install",
     "start_deepseek_login",
+    "start_bailian_login",
     "deepseek_login_token",
     "get_mcp_status",
     "apply_mcp_config",

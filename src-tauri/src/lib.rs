@@ -124,6 +124,7 @@ pub fn run() {
             auto_update::auto_update_check,
             auto_update::auto_update_install,
             login::start_deepseek_login,
+            login::start_bailian_login,
             login::deepseek_login_token,
             mcp::get_mcp_status,
             mcp::apply_mcp_config,

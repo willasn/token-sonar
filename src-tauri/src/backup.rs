@@ -142,8 +142,8 @@ pub fn import(store: &AppStore, path: &Path, mode: ImportMode) -> Result<ImportO
 
     // 兼容 Git 同步仓库里直接导出的 providers.json（顶层数组）
     let mut bundle = if value.is_array() {
-        let providers: Vec<ProviderConfig> = serde_json::from_value(value)
-            .map_err(|e| format!("无法解析连接列表：{e}"))?;
+        let providers: Vec<ProviderConfig> =
+            serde_json::from_value(value).map_err(|e| format!("无法解析连接列表：{e}"))?;
         BackupBundle {
             app: "TokenSonar".to_string(),
             format: BACKUP_FORMAT.to_string(),

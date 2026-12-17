@@ -28,9 +28,10 @@ import type { ProviderConfig, ProviderKind } from "../types";
 
 /* ------------------------------ 查表辅助 ------------------------------ */
 
-/** 某渠道支持的接入方式（含图标），查 MODES_BY_KIND */
-function modesOf(kind: string) {
-  const keys = MODES_BY_KIND[kind as ProviderKind] || MODES_BY_KIND.deepseek;
+/** 某渠道 / 套餐支持的接入方式（含图标）：套餐可覆写，否则查 MODES_BY_KIND */
+function modesOf(kind: string, planType?: ProviderConfig["planType"]) {
+  const override = planType ? providerInfo({ kind, planType }).modes : undefined;
+  const keys = override || MODES_BY_KIND[kind as ProviderKind] || MODES_BY_KIND.deepseek;
   return MODES.filter((m) => keys.indexOf(m.key) >= 0);
 }
 
@@ -130,16 +131,16 @@ function normalizeDraft(provider: ProviderConfig | null): ProviderConfig {
   let accessMode: AccessModeKey =
     current.accessMode || (current.sessionToken || current.platformToken ? "login" : "api");
   current.sessionToken = current.sessionToken || current.platformToken || "";
-  // 当前渠道不支持的接入方式一律回落到默认方式
-  const keys = MODES_BY_KIND[current.kind] || MODES_BY_KIND.deepseek;
-  if (keys.indexOf(accessMode) < 0) accessMode = modesOf(current.kind)[0].key;
-  current.accessMode = accessMode;
-  current.icon = kindInfo(current.kind).icon;
   // 带套餐的渠道必须落到该渠道支持的档位，避免沿用上一个渠道的套餐值
   const plans = kindInfo(current.kind).plans;
   if (plans && !plans.some((p) => p.key === current.planType)) {
     current.planType = plans[0].key;
   }
+  // 当前渠道 / 套餐不支持的接入方式一律回落到默认方式
+  const modeKeys = modesOf(current.kind, current.planType).map((m) => m.key);
+  if (modeKeys.indexOf(accessMode) < 0) accessMode = modeKeys[0];
+  current.accessMode = accessMode;
+  current.icon = kindInfo(current.kind).icon;
   return current;
 }
 
@@ -168,11 +169,13 @@ function Field({
 /** 窗口底部（footer）的状态 / 错误提示 */
 function FormNote({ model }: { model: FormModel }) {
   const snap = useSyncExternalStore(model.subscribe, model.getSnapshot);
+  const desc = t(providerInfo(snap.draft).desc);
   const color =
     snap.noteLevel === "danger" ? "var(--danger)" : snap.noteLevel === "ok" ? "var(--ok)" : "var(--text-mute)";
   return (
-    <div className="modal-foot-note" style={{ color }}>
-      {snap.note}
+    <div className="modal-foot-note">
+      <div className="modal-foot-desc">{desc}</div>
+      {snap.note ? <div style={{ color }}>{snap.note}</div> : null}
     </div>
   );
 }
@@ -185,13 +188,14 @@ function ProviderFormBody({ model }: { model: FormModel }) {
   const d = snap.draft;
 
   const info = providerInfo(d);
-  const modes = modesOf(d.kind);
+  const modes = modesOf(d.kind, d.planType);
   const modeKeys = modes.map((m) => m.key);
   const draftMode = d.accessMode || "api";
   const mode: AccessModeKey = modeKeys.indexOf(draftMode) >= 0 ? draftMode : modeKeys[0];
   const current = modeInfo(d.kind, mode);
   // 凭证字段文案按当前渠道 + 接入方式查表
   const cred = (mode === "login" ? info.login : info.api) || info.api;
+  const cliOnly = !!info.cliUsage && mode === "api";
 
   const [loginBusy, setLoginBusy] = useState(false);
   // 一级渠道类型的国内 / 国际切换：默认跟随当前选中厂商的归属
@@ -220,19 +224,19 @@ function ProviderFormBody({ model }: { model: FormModel }) {
     } else if (nextInfo.official) {
       baseUrl = baseUrl || nextInfo.url.placeholder || "";
     }
-    // 切换渠道后，当前接入方式若不被支持（如 New API 的登录授权）则回落到默认方式
-    const keys = MODES_BY_KIND[next] || MODES_BY_KIND.deepseek;
-    let accessMode = cur.accessMode || "api";
-    if (keys.indexOf(accessMode) < 0) accessMode = keys[0];
-    // 国际厂商默认按 USD 展示，切回国内厂商时恢复 CNY
-    const currency =
-      nextInfo.region === "intl" ? "USD" : prevInfo.region === "intl" ? "CNY" : cur.currency || "CNY";
     // 切换渠道后，当前套餐若不被新渠道支持则落到新渠道首个档位
     const planType = nextInfo.plans
       ? nextInfo.plans.some((p) => p.key === cur.planType)
         ? cur.planType
         : nextInfo.plans[0].key
       : null;
+    // 切换渠道后，当前接入方式若不被新渠道 / 新套餐支持（如个人版新增登录授权）则回落
+    const keys = modesOf(next, planType).map((m) => m.key);
+    let accessMode = cur.accessMode || "api";
+    if (keys.indexOf(accessMode) < 0) accessMode = keys[0];
+    // 国际厂商默认按 USD 展示，切回国内厂商时恢复 CNY
+    const currency =
+      nextInfo.region === "intl" ? "USD" : prevInfo.region === "intl" ? "CNY" : cur.currency || "CNY";
     model.setDraft({ ...cur, kind: next, name, accent, baseUrl, accessMode, currency, planType, icon: nextInfo.icon });
     model.setNote("");
   }
@@ -327,7 +331,6 @@ function ProviderFormBody({ model }: { model: FormModel }) {
                     {t(it.name)}
                     {disabled ? <span className="kind-badge">{t("form.unsupported")}</span> : null}
                   </b>
-                  <i>{t(it.desc)}</i>
                 </span>
               </button>
             );
@@ -359,8 +362,8 @@ function ProviderFormBody({ model }: { model: FormModel }) {
                     <Icon name={m.icon} />
                   </span>
                   <span className="kind-text">
-                    <b>{t(info.cliUsage ? "plan.cliMode" : it.label)}</b>
-                    <i>{t(info.planHint || it.desc)}</i>
+                    <b>{t(info.cliUsage && m.key === "api" ? "plan.cliMode" : it.label)}</b>
+                    <i>{t(info.planHint && !(info.cliUsage && m.key === "login") ? info.planHint : it.desc)}</i>
                   </span>
                 </button>
               );
@@ -377,7 +380,10 @@ function ProviderFormBody({ model }: { model: FormModel }) {
             <select className="select" value={d.planType || info.plans[0].key} onChange={(e) => {
               const planType = e.target.value as ProviderConfig["planType"];
               const nextInfo = providerInfo({ ...d, planType });
-              setField({ planType, baseUrl: nextInfo.url.placeholder || "", cardView: nextInfo.quotaOnly ? "quota" : null });
+              const modeKeys = modesOf(d.kind, planType).map((m) => m.key);
+              const accessMode =
+                d.accessMode && modeKeys.indexOf(d.accessMode) >= 0 ? d.accessMode : modeKeys[0];
+              setField({ planType, accessMode, baseUrl: nextInfo.url.placeholder || "", cardView: nextInfo.quotaOnly ? "quota" : null });
               model.setNote("");
             }}>
               {info.plans.map((plan) => <option key={plan.key} value={plan.key}>{t(plan.label)}</option>)}
@@ -392,7 +398,7 @@ function ProviderFormBody({ model }: { model: FormModel }) {
             />
           </Field>
 
-          {info.cliUsage ? <Field label={t("plan.cliProfile")} wide hint={t("plan.cliHint")}>
+          {info.cliUsage && mode === "api" ? <Field label={t("plan.cliProfile")} wide hint={t("plan.cliHint")}>
             <input className="input" value={d.cliProfile || ""} placeholder="plan-demo" onChange={(e) => setField({ cliProfile: e.target.value })} />
           </Field> : <Field label={t(info.url.label)} wide hint={t(info.url.hint || "")}>
             <input
@@ -404,7 +410,7 @@ function ProviderFormBody({ model }: { model: FormModel }) {
           </Field>}
 
           {/* 凭证字段：两种接入方式互斥，各自的凭证分开存，不互相覆盖 */}
-          {info.cliUsage ? null : mode === "login" ? (
+          {mode === "login" ? (
             <Field label={t(cred.label)} wide hint={t(cred.hint || "")}>
               <div className="field-row">
                 <input
@@ -412,24 +418,27 @@ function ProviderFormBody({ model }: { model: FormModel }) {
                   type="password"
                   value={d.sessionToken || ""}
                   placeholder={t(cred.placeholder || "")}
+                  readOnly={info.loginCommand === "start_bailian_login"}
                   onChange={(e) => setField({ sessionToken: e.target.value })}
                 />
-                <button type="button" className="btn" disabled={loginBusy} onClick={runLogin}>
-                  {loginBusy ? (
-                    <>
-                      <span className="spinner" />
-                      {t("form.waitingLogin")}
-                    </>
-                  ) : (
-                    <>
-                      <Icon name="logout" />
-                      {t("form.signIn")}
-                    </>
-                  )}
-                </button>
+                {info.loginCommand ? (
+                  <button type="button" className="btn" disabled={loginBusy} onClick={runLogin}>
+                    {loginBusy ? (
+                      <>
+                        <span className="spinner" />
+                        {t("form.waitingLogin")}
+                      </>
+                    ) : (
+                      <>
+                        <Icon name="logout" />
+                        {t("form.signIn")}
+                      </>
+                    )}
+                  </button>
+                ) : null}
               </div>
             </Field>
-          ) : info.akSk ? (
+          ) : cliOnly ? null : info.akSk ? (
             // 云厂商：Access Key ID + Secret Key 双字段，签名鉴权（不是单个 API Key）
             <>
               <Field label={t(info.accessKeyIdLabel || "form.accessKeyId")}>
@@ -592,6 +601,7 @@ export function ProviderFormModal(props: {
               return;
             }
             // 两种接入方式互斥，只校验当前选中的那一种的凭证
+            const pInfo = providerInfo(d);
             if (d.accessMode === "login") {
               if (!String(d.sessionToken || "").trim()) {
                 toast(
@@ -602,7 +612,7 @@ export function ProviderFormModal(props: {
                 );
                 return;
               }
-            } else if (providerInfo(d).cliUsage) {
+            } else if (pInfo.cliUsage) {
               if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test((d.cliProfile || "").trim())) {
                 toast(t("plan.needProfile"), "error");
                 return;

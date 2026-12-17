@@ -89,6 +89,58 @@ impl Http {
         Self::parse(res).await
     }
 
+    pub async fn get_text_h(
+        &self,
+        url: &str,
+        bearer: Option<&str>,
+        cookie: Option<&str>,
+        extra: &[(&str, &str)],
+    ) -> Result<(u16, String), String> {
+        let res = self
+            .client
+            .get(url)
+            .headers(Self::headers_with(bearer, cookie, extra))
+            .send()
+            .await
+            .map_err(|e| net_error(&e))?;
+        let status = res.status().as_u16();
+        let text = res.text().await.map_err(|e| format!("读取响应失败: {e}"))?;
+        Ok((status, text))
+    }
+
+    /// `application/x-www-form-urlencoded` POST，返回状态码与 JSON（非 2xx 也解析）。
+    pub async fn post_form_h(
+        &self,
+        url: &str,
+        form: &[(&str, &str)],
+        bearer: Option<&str>,
+        cookie: Option<&str>,
+        extra: &[(&str, &str)],
+    ) -> Result<(u16, Value), String> {
+        let mut headers = Self::headers_with(bearer, cookie, extra);
+        headers.insert(
+            CONTENT_TYPE,
+            HeaderValue::from_static("application/x-www-form-urlencoded"),
+        );
+        let res = self
+            .client
+            .post(url)
+            .headers(headers)
+            .form(form)
+            .send()
+            .await
+            .map_err(|e| net_error(&e))?;
+        let status = res.status().as_u16();
+        let text = res.text().await.map_err(|e| format!("读取响应失败: {e}"))?;
+        match serde_json::from_str::<Value>(&text) {
+            Ok(v) => Ok((status, v)),
+            Err(_) => {
+                let snippet: String = text.chars().take(160).collect();
+                Err(format!("HTTP {status} - 响应不是合法 JSON: {snippet}"))
+            }
+        }
+    }
+
     pub async fn post_json_h(
         &self,
         url: &str,
@@ -140,17 +192,11 @@ impl Http {
             .connect_timeout(Duration::from_secs(8))
             .build()
             .map_err(|e| format!("初始化 HTTP 客户端失败: {e}"))?;
-        let mut req = client
-            .post(url)
-            .headers(Self::headers(bearer, None));
+        let mut req = client.post(url).headers(Self::headers(bearer, None));
         for (name, value) in extra_headers {
             req = req.header(*name, *value);
         }
-        let res = req
-            .json(body)
-            .send()
-            .await
-            .map_err(|e| net_error(&e))?;
+        let res = req.json(body).send().await.map_err(|e| net_error(&e))?;
 
         if !res.status().is_success() {
             let status = res.status();
@@ -200,10 +246,7 @@ impl Http {
             req = req.body(payload);
         }
 
-        let res = req
-            .send()
-            .await
-            .map_err(|e| net_error(&e))?;
+        let res = req.send().await.map_err(|e| net_error(&e))?;
         let status = res.status().as_u16();
         let text = res.text().await.map_err(|e| format!("读取响应失败: {e}"))?;
 
@@ -252,4 +295,3 @@ pub fn join_url(base: &str, path: &str) -> String {
     };
     format!("{base}{path}")
 }
-

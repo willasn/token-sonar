@@ -724,11 +724,19 @@ function genSnapshot(p: ProviderConfig): UsageSnapshot {
           { label: "周窗口 · 调用次数（演示）", used: 120, quota: 1000, percent: 12 },
           { label: "账单月 · 调用次数（演示）", used: 300, quota: 4000, percent: 7.5 },
         ];
+        snap.metrics = [{ label: "数据口径", value: "纯虚构 CLI 演示数据，不执行本机 CLI、不验证账号绑定" }];
+      } else if (p.accessMode === "login") {
+        snap.quotas = [
+          { label: "近 5 小时用量（演示）", used: 50, quota: 100, percent: 50, resetAt: "2026-11-01T00:00:00+08:00" },
+          { label: "近一周用量（演示）", used: 25, quota: 100, percent: 25, resetAt: "2026-11-05T00:00:00+08:00" },
+          { label: "近一月用量（演示）", used: 18.74, quota: 100, percent: 18.74, resetAt: "2026-11-30T00:00:00+08:00" },
+        ];
+        snap.metrics = [{ label: "数据口径", value: "纯虚构百炼控制台登录凭证演示数据，不验证真实凭证" }];
       } else {
         snap.quotas = [{ label: "Harness 权益 1 · 次（演示）", used: 10, quota: 100, percent: 10 }];
         snap.error = "个人版月 Credits 未知；Harness 权益不能代替月 Credits（演示）";
+        snap.metrics = [{ label: "数据口径", value: "纯虚构 CLI 演示数据，不执行本机 CLI、不验证账号绑定" }];
       }
-      snap.metrics = [{ label: "数据口径", value: "纯虚构 CLI 演示数据，不执行本机 CLI、不验证账号绑定" }];
     } else {
       snap.quotas = [
         { label: "标准席位 · Credits（演示）", used: 60, quota: 100, percent: 60, resetAt: "2026-11-01T00:00:00+08:00" },
@@ -1040,6 +1048,7 @@ export async function mockInvoke(cmd: string, args: Record<string, any>): Promis
     }
     case "test_provider":
       await delay(600);
+      if (providerInfo(args.provider).cliUsage && args.provider?.accessMode === "login" && args.provider?.planType === "tokenPlanPersonal") return "百炼控制台登录凭证验证成功（纯虚构演示，不验证真实凭证）";
       if (providerInfo(args.provider).cliUsage) return "CLI 只读额度查询（纯虚构演示，未验证真实 Profile；个人版月 Credits 仍未知）";
       if (providerInfo(args.provider).quotaOnly) return "Token Plan 团队版只读额度接口（演示模式，非实际凭证验证）";
       if (providerInfo(args.provider).dualAccountView) return "连接成功（演示模式），已按 Key 类型自动识别余额 / 套餐额度";
@@ -1047,6 +1056,9 @@ export async function mockInvoke(cmd: string, args: Record<string, any>): Promis
     case "start_deepseek_login":
       await delay(900);
       return "mock-platform-token-" + Date.now().toString(16);
+    case "start_bailian_login":
+      await delay(900);
+      return "login_aliyunid_ticket=mock-console-cookie; aliyun_site=cn";
     case "deepseek_login_token":
       return null;
     case "refresh_provider": {

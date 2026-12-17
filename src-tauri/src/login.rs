@@ -18,12 +18,15 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
 
 use crate::http::Http;
 
 const DEEPSEEK_WINDOW: &str = "deeplogin";
 const MAIN_WINDOW: &str = "main";
 const DEEPSEEK_LOGIN_URL: &str = "https://platform.deepseek.com/usage";
+const BAILIAN_BROWSER_LOGIN_URL: &str = "https://bailian.console.aliyun.com/console-login";
 const TITLE_PREFIX: &str = "TLTOKEN|";
 /// 登录进度事件：发给主窗口，避免表单停在「等待登录」上没有任何反馈
 const PROGRESS_EVENT: &str = "login-progress";
@@ -379,6 +382,321 @@ fn token_priority(token: &str) -> u8 {
     }
 }
 
+// ---------------------------------------------------------------------------
+// 百炼 Token Plan 个人版：默认浏览器登录 + 本机回环回调
+// ---------------------------------------------------------------------------
+
+/// 在系统默认浏览器打开百炼登录页，等待控制台页面通过本机回环回传控制台访问令牌。
+#[tauri::command]
+pub async fn start_bailian_login(app: AppHandle) -> Result<String, String> {
+    start_bailian_login_impl(app).await
+}
+
+async fn start_bailian_login_impl(app: AppHandle) -> Result<String, String> {
+    let listener = TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .map_err(|e| format!("无法启动本地登录回调端口: {e}"))?;
+    let port = listener
+        .local_addr()
+        .map_err(|e| format!("读取本地登录回调端口失败: {e}"))?
+        .port();
+    let state = uuid::Uuid::new_v4().simple().to_string();
+    let url = format!("{BAILIAN_BROWSER_LOGIN_URL}?notice=127.0.0.1:{port}?state={state}");
+    emit_progress(
+        &app,
+        "已在默认浏览器打开阿里云百炼登录页，请完成阿里云登录，成功后会自动获取凭证…",
+    );
+    if let Err(e) = crate::commands::open_external_url(url.clone()) {
+        return Err(format!(
+            "打开默认浏览器失败（{e}），请手动访问 {url} 后重试"
+        ));
+    }
+    let token = tokio::time::timeout(TIMEOUT, wait_for_bailian_callback(&app, listener, &state))
+        .await
+        .map_err(|_| "等待阿里云登录超时，请重试".to_string())??;
+    let credential = format!("Bearer {}", token.trim());
+    emit_progress(&app, "已检测到阿里云登录状态，正在验证百炼控制台凭证…");
+    let http = Http::new()?;
+    match crate::providers::bailian::verify_login_token(&http, &credential).await {
+        Ok(()) => {
+            emit_progress(&app, "验证通过，正在回填百炼控制台登录凭证…");
+            Ok(credential)
+        }
+        Err(e) => Err(format!("已获取阿里云登录凭证，但百炼控制台校验未通过（{e}）")),
+    }
+}
+
+struct HttpRequest {
+    method: String,
+    path: String,
+    headers: String,
+    body: Vec<u8>,
+}
+
+fn header_end(buf: &[u8]) -> Option<usize> {
+    buf.windows(4).position(|w| w == b"\r\n\r\n")
+}
+
+fn header_value(headers: &str, name: &str) -> Option<String> {
+    headers.lines().skip(1).find_map(|line| {
+        let (key, value) = line.split_once(':')?;
+        key.trim()
+            .eq_ignore_ascii_case(name)
+            .then(|| value.trim().to_string())
+    })
+}
+
+fn content_length(headers: &[u8]) -> usize {
+    let head = String::from_utf8_lossy(headers);
+    head.lines()
+        .skip(1)
+        .find_map(|line| {
+            let (key, value) = line.split_once(':')?;
+            key.trim()
+                .eq_ignore_ascii_case("content-length")
+                .then(|| value.trim().parse::<usize>().ok())
+                .flatten()
+        })
+        .unwrap_or(0)
+        .min(64 * 1024)
+}
+
+async fn read_http_request(stream: &mut TcpStream) -> Result<HttpRequest, String> {
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 4096];
+    loop {
+        let n = stream
+            .read(&mut chunk)
+            .await
+            .map_err(|e| format!("读取登录回调失败: {e}"))?;
+        if n == 0 {
+            return Err("登录回调请求不完整".into());
+        }
+        if buf.len() + n > 128 * 1024 {
+            return Err("登录回调请求过大".into());
+        }
+        buf.extend_from_slice(&chunk[..n]);
+        if let Some(pos) = header_end(&buf) {
+            let expected = pos + 4 + content_length(&buf[..pos]);
+            if buf.len() >= expected {
+                let head = String::from_utf8_lossy(&buf[..pos]).to_string();
+                let mut first = head.lines().next().unwrap_or("").split_whitespace();
+                let method = first.next().unwrap_or("").to_ascii_uppercase();
+                let path = first.next().unwrap_or("/").to_string();
+                return Ok(HttpRequest {
+                    method,
+                    path,
+                    headers: head,
+                    body: buf[pos + 4..expected].to_vec(),
+                });
+            }
+        }
+    }
+}
+
+fn query_pairs(path: &str) -> Vec<(String, String)> {
+    tauri::Url::parse(&format!("http://127.0.0.1{path}"))
+        .ok()
+        .map(|url| url.query_pairs().into_owned().collect())
+        .unwrap_or_default()
+}
+
+fn token_from_json(value: &serde_json::Value) -> Option<String> {
+    let pick = |obj: &serde_json::Value| -> Option<String> {
+        ["access_token", "accessToken"].iter().find_map(|key| {
+            obj.get(*key)
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+        })
+    };
+    pick(value).or_else(|| value.get("data").and_then(pick))
+}
+
+fn extract_access_token(request: &HttpRequest) -> Option<String> {
+    if let Some(token) = query_pairs(&request.path)
+        .into_iter()
+        .find_map(|(key, value)| {
+            matches!(key.as_str(), "access_token" | "accessToken")
+                .then(|| value.trim().to_string())
+                .filter(|s| !s.is_empty())
+        })
+    {
+        return Some(token);
+    }
+    let content_type = header_value(&request.headers, "content-type")
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let body = std::str::from_utf8(&request.body).ok()?;
+    let body = body.trim().trim_start_matches('\u{feff}');
+    if body.is_empty() {
+        return None;
+    }
+    if content_type.contains("multipart/form-data") {
+        if let Some(boundary) = content_type.split(';').find_map(|part| {
+            part.trim()
+                .strip_prefix("boundary=")
+                .map(|b| b.trim_matches('"').trim_matches('\'').to_string())
+                .filter(|b| !b.is_empty())
+        }) {
+            let marker = format!("--{boundary}");
+            for part in body.split(&marker).skip(1) {
+                let Some((head, value)) = part.split_once("\r\n\r\n") else {
+                    continue;
+                };
+                let head = head.to_ascii_lowercase();
+                if head.contains("name=\"access_token\"")
+                    || head.contains("name=\"accessToken\"")
+                    || head.contains("name=access_token")
+                    || head.contains("name=accessToken")
+                {
+                    let value = value.trim_end_matches("\r\n").trim();
+                    if !value.is_empty() {
+                        return Some(value.to_string());
+                    }
+                }
+            }
+        }
+    }
+    if content_type.contains("application/json") || content_type.contains("text/json") {
+        if let Ok(value) = serde_json::from_str::<serde_json::Value>(body) {
+            if let Some(token) = token_from_json(&value) {
+                return Some(token);
+            }
+        }
+    }
+    if content_type.contains("application/x-www-form-urlencoded") {
+        if let Ok(url) = tauri::Url::parse(&format!("http://127.0.0.1/?{body}")) {
+            if let Some(token) = url.query_pairs().find_map(|(key, value)| {
+                matches!(key.as_ref(), "access_token" | "accessToken")
+                    .then(|| value.trim().to_string())
+                    .filter(|s| !s.is_empty())
+            }) {
+                return Some(token);
+            }
+        }
+    }
+    if let Ok(value) = serde_json::from_str::<serde_json::Value>(body) {
+        if let Some(token) = token_from_json(&value) {
+            return Some(token);
+        }
+    }
+    tauri::Url::parse(&format!("http://127.0.0.1/?{body}"))
+        .ok()
+        .and_then(|url| {
+            url.query_pairs().find_map(|(key, value)| {
+                matches!(key.as_ref(), "access_token" | "accessToken")
+                    .then(|| value.trim().to_string())
+                    .filter(|s| !s.is_empty())
+            })
+        })
+}
+
+async fn write_http_response(stream: &mut TcpStream, status: &str, extra: &str, body: &str) {
+    let response = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n{extra}\r\n{body}",
+        body.len()
+    );
+    let _ = stream.write_all(response.as_bytes()).await;
+    let _ = stream.shutdown().await;
+}
+
+async fn handle_bailian_callback(stream: &mut TcpStream, expected_state: &str) -> Option<String> {
+    let request = match tokio::time::timeout(Duration::from_secs(5), read_http_request(stream)).await
+    {
+        Ok(Ok(request)) => request,
+        _ => return None,
+    };
+    let state_ok = query_pairs(&request.path)
+        .iter()
+        .any(|(key, value)| key == "state" && value == expected_state);
+    if !state_ok {
+        write_http_response(
+            stream,
+            "400 Bad Request",
+            "Access-Control-Allow-Origin: *\r\n",
+            "bad state\n",
+        )
+        .await;
+        return None;
+    }
+    if request.method == "OPTIONS" {
+        write_http_response(
+            stream,
+            "204 No Content",
+            "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, PUT, PATCH, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\n",
+            "",
+        )
+        .await;
+        return None;
+    }
+    if !matches!(request.method.as_str(), "GET" | "POST" | "PUT" | "PATCH") {
+        write_http_response(
+            stream,
+            "405 Method Not Allowed",
+            "Access-Control-Allow-Origin: *\r\n",
+            "method not allowed\n",
+        )
+        .await;
+        return None;
+    }
+    match extract_access_token(&request) {
+        Some(token) => {
+            write_http_response(
+                stream,
+                "200 OK",
+                "Access-Control-Allow-Origin: *\r\n",
+                "OK\n",
+            )
+            .await;
+            Some(token)
+        }
+        None => {
+            write_http_response(
+                stream,
+                "400 Bad Request",
+                "Access-Control-Allow-Origin: *\r\n",
+                "missing access_token\n",
+            )
+            .await;
+            None
+        }
+    }
+}
+
+async fn wait_for_bailian_callback(
+    app: &AppHandle,
+    listener: TcpListener,
+    state: &str,
+) -> Result<String, String> {
+    let started = Instant::now();
+    let mut last_beat = 0u64;
+    loop {
+        let accepted = tokio::select! {
+            result = listener.accept() => Some(result),
+            _ = tokio::time::sleep(Duration::from_secs(5)) => None,
+        };
+        match accepted {
+            Some(Ok((mut stream, _))) => {
+                if let Some(token) = handle_bailian_callback(&mut stream, state).await {
+                    return Ok(token);
+                }
+            }
+            Some(Err(e)) => return Err(format!("接收登录回调失败: {e}")),
+            None => {}
+        }
+        let waited = started.elapsed().as_secs() / 15 * 15;
+        if waited >= 15 && waited != last_beat {
+            last_beat = waited;
+            emit_progress(
+                app,
+                &format!("仍在等待阿里云登录（已等待 {waited} 秒），请在默认浏览器中完成登录…"),
+            );
+        }
+    }
+}
+
 fn emit_progress(app: &AppHandle, msg: &str) {
     if let Some(win) = app.get_webview_window(MAIN_WINDOW) {
         let _ = win.emit(PROGRESS_EVENT, msg.to_string());
@@ -468,5 +786,115 @@ async fn wait_for_token(app: &AppHandle) -> Result<String, String> {
         }
 
         tokio::time::sleep(POLL).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(method: &str, path: &str, content_type: &str, body: &str) -> HttpRequest {
+        HttpRequest {
+            method: method.into(),
+            path: path.into(),
+            headers: format!("{method} {path} HTTP/1.1\r\nContent-Type: {content_type}"),
+            body: body.as_bytes().to_vec(),
+        }
+    }
+
+    #[test]
+    fn extracts_access_token_from_json_form_and_query() {
+        let json = request(
+            "POST",
+            "/?state=abc",
+            "application/json",
+            r#"{"access_token":"eyJdemo","api_key":"sk-demo"}"#,
+        );
+        assert_eq!(extract_access_token(&json).as_deref(), Some("eyJdemo"));
+
+        let nested = request(
+            "POST",
+            "/?state=abc",
+            "application/json",
+            r#"{"data":{"accessToken":"tok-12345678"}}"#,
+        );
+        assert_eq!(extract_access_token(&nested).as_deref(), Some("tok-12345678"));
+
+        let form = request(
+            "POST",
+            "/?state=abc",
+            "application/x-www-form-urlencoded",
+            "access_token=form-token-123",
+        );
+        assert_eq!(
+            extract_access_token(&form).as_deref(),
+            Some("form-token-123")
+        );
+
+        let query = request("GET", "/?state=abc&access_token=query-token-123", "", "");
+        assert_eq!(
+            extract_access_token(&query).as_deref(),
+            Some("query-token-123")
+        );
+
+        let no_token = request("POST", "/?state=abc", "application/json", r#"{"api_key":"sk-demo"}"#);
+        assert_eq!(extract_access_token(&no_token), None);
+    }
+
+    async fn send_request(addr: std::net::SocketAddr, raw: &str) -> String {
+        let mut client = TcpStream::connect(addr).await.unwrap();
+        client.write_all(raw.as_bytes()).await.unwrap();
+        let mut out = Vec::new();
+        client.read_to_end(&mut out).await.unwrap();
+        String::from_utf8_lossy(&out).to_string()
+    }
+
+    #[tokio::test]
+    async fn callback_handles_preflight_state_and_token_post() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let state = "state123";
+        let server = tokio::spawn(async move {
+            let mut results = Vec::new();
+            for _ in 0..3 {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                results.push(handle_bailian_callback(&mut stream, state).await);
+            }
+            results
+        });
+
+        let preflight = send_request(
+            addr,
+            "OPTIONS /?state=state123 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n",
+        )
+        .await;
+        assert!(preflight.starts_with("HTTP/1.1 204"));
+        assert!(preflight.contains("Access-Control-Allow-Origin: *"));
+
+        let body = r#"{"access_token":"eyJdemo"}"#;
+        let bad_state = send_request(
+            addr,
+            &format!(
+                "POST /?state=wrong HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            ),
+        )
+        .await;
+        assert!(bad_state.starts_with("HTTP/1.1 400"));
+
+        let post = send_request(
+            addr,
+            &format!(
+                "POST /?state=state123 HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            ),
+        )
+        .await;
+        assert!(post.starts_with("HTTP/1.1 200"));
+
+        let results = server.await.unwrap();
+        assert_eq!(results[0], None);
+        assert_eq!(results[1], None);
+        assert_eq!(results[2].as_deref(), Some("eyJdemo"));
     }
 }

@@ -141,6 +141,7 @@ TokenSonar/
             ├── glm.rs        # 智谱 GLM / Z.ai 适配器
             ├── volcengine.rs # 火山方舟（AK/SK 签名）适配器
             ├── bailian.rs    # 阿里云百炼（BSS 账单、团队 Credits）适配器
+            ├── bailian_console.rs # 百炼个人版 Token Plan 控制台登录凭证用量
             ├── bailian_cli.rs # 百炼个人 Harness / Coding 官方 CLI 只读查询
             ├── mimo.rs       # 小米 MiMo（登录 Cookie → 控制台接口）适配器
             ├── siliconflow.rs # 硅基流动（账户余额）适配器

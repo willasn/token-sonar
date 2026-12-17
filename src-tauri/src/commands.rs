@@ -479,8 +479,7 @@ pub async fn speed_test(
         if key.is_empty() {
             return Err("请填写 API Key".to_string());
         }
-        let protocol =
-            crate::speedtest::Protocol::parse(protocol.as_deref().unwrap_or_default())?;
+        let protocol = crate::speedtest::Protocol::parse(protocol.as_deref().unwrap_or_default())?;
         (base.to_string(), key, protocol)
     } else {
         let cfg = {

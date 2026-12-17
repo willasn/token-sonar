@@ -12,7 +12,8 @@ use sha2::{Digest, Sha256};
 use super::util::{now_iso, pick_f64};
 use crate::http::Http;
 use crate::models::{
-    ProviderPlan, Metric, ModelUsage, PeriodUsage, ProviderConfig, QuotaWindow, UsageSnapshot,
+    AccessMode, Metric, ModelUsage, PeriodUsage, ProviderConfig, ProviderPlan, QuotaWindow,
+    UsageSnapshot,
 };
 
 const HOST: &str = "business.aliyuncs.com";
@@ -528,6 +529,13 @@ fn apply_bills(snap: &mut UsageSnapshot, bills: Bills, cycle: &str) {
 const PLAN_ENDPOINT: &str = "https://modelstudio.cn-beijing.aliyuncs.com";
 #[path = "bailian_cli.rs"]
 mod cli;
+#[path = "bailian_console.rs"]
+mod console;
+
+/// 默认浏览器登录回调拿到控制台访问令牌后，用它实际请求一次用量接口验证登录态。
+pub async fn verify_login_token(http: &Http, token: &str) -> Result<(), String> {
+    console::verify_token(http, token).await
+}
 
 async fn plan_call(
     http: &Http,
@@ -773,9 +781,14 @@ async fn fetch_plan(cfg: &ProviderConfig, http: &Http) -> UsageSnapshot {
 pub async fn fetch(cfg: &ProviderConfig, http: &Http) -> UsageSnapshot {
     match cfg.plan_type.unwrap_or_default() {
         ProviderPlan::TokenPlanTeam => return fetch_plan(cfg, http).await,
-        ProviderPlan::TokenPlanPersonal | ProviderPlan::CodingPlan => {
-            return cli::fetch(cfg).await;
+        ProviderPlan::TokenPlanPersonal => {
+            return if matches!(cfg.mode(), AccessMode::Login) {
+                console::fetch(cfg, http).await
+            } else {
+                cli::fetch(cfg).await
+            };
         }
+        ProviderPlan::CodingPlan => return cli::fetch(cfg).await,
         ProviderPlan::Billing
         | ProviderPlan::OpencodeGo
         | ProviderPlan::OpencodeGoPlus
@@ -878,7 +891,14 @@ pub async fn probe(cfg: &ProviderConfig, http: &Http) -> Result<String, String> 
                     .unwrap_or_else(|| "Token Plan 额度读取失败".into()))
             };
         }
-        ProviderPlan::TokenPlanPersonal | ProviderPlan::CodingPlan => return cli::probe(cfg).await,
+        ProviderPlan::TokenPlanPersonal => {
+            return if matches!(cfg.mode(), AccessMode::Login) {
+                console::probe(cfg, http).await
+            } else {
+                cli::probe(cfg).await
+            };
+        }
+        ProviderPlan::CodingPlan => return cli::probe(cfg).await,
         ProviderPlan::Billing
         | ProviderPlan::OpencodeGo
         | ProviderPlan::OpencodeGoPlus
@@ -1233,6 +1253,21 @@ mod tests {
         assert!(credentials(&cfg).is_ok());
         cfg.base_url = Some(ENDPOINT.into());
         assert!(credentials(&cfg).is_err());
+    }
+
+    #[tokio::test]
+    async fn personal_login_mode_reads_console_credential_not_cli() {
+        let http = Http::new().unwrap();
+        let mut cfg = config();
+        cfg.plan_type = Some(ProviderPlan::TokenPlanPersonal);
+        cfg.access_mode = Some(AccessMode::Login);
+        let snap = fetch(&cfg, &http).await;
+        assert!(!snap.ok);
+        let err = snap.error.as_deref().unwrap();
+        assert!(err.contains("登录获取"), "{err}");
+        assert!(!err.contains("CLI Profile"), "{err}");
+        assert!(snap.quotas.is_empty() && snap.balance.is_none());
+        assert!(probe(&cfg, &http).await.is_err());
     }
 
     #[tokio::test]

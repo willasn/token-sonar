@@ -6,7 +6,7 @@ use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::Command;
 
-use crate::models::{ProviderPlan, Metric, ProviderConfig, QuotaWindow, UsageSnapshot};
+use crate::models::{Metric, ProviderConfig, ProviderPlan, QuotaWindow, UsageSnapshot};
 use crate::providers::util::now_iso;
 
 const LIMIT: usize = 256 * 1024;

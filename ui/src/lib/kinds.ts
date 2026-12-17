@@ -50,10 +50,12 @@ export interface KindInfo {
   console: string;
   url: KindField;
   api: KindField;
-  /** 登录模式的凭证字段（仅 DeepSeek 有） */
+  /** 该渠道或套餐实际支持的接入方式；缺省取 MODES_BY_KIND */
+  modes?: AccessModeKey[];
+  /** 登录模式的凭证字段（仅 DeepSeek 与百炼个人版有） */
   login?: KindField;
   /** 登录模式点击「登录获取」时调用的后端命令（表驱动，避免按类型写分支） */
-  loginCommand?: "start_deepseek_login";
+  loginCommand?: "start_deepseek_login" | "start_bailian_login";
   /** 登录失败提示里的平台名（i18n key） */
   loginTarget?: string;
   /** 支持 OpenAI 兼容对话调用（测速可选该渠道） */
@@ -129,6 +131,7 @@ export const KIND_INFO: Record<ProviderKind, KindInfo> = {
       base: "https://dashscope.aliyuncs.com/compatible-mode/v1",
       note: "copy.bailianRegion",
     },
+    loginTarget: "form.bailianConsole",
     plans: [
       { key: "bss", label: "plan.bss" },
       { key: "tokenPlanTeam", label: "plan.tokenPlanTeam" },
@@ -456,12 +459,20 @@ const PLAN_INFO: Record<string, Partial<KindInfo>> = {
     console: "https://bailian.console.aliyun.com/cn-beijing?tab=plan#/efm/subscription/overview",
   },
   tokenPlanPersonal: {
-    billingUsage: false, quotaOnly: true, cliUsage: true, akSk: false,
+    billingUsage: false, quotaOnly: true, percentQuota: true, cliUsage: true, akSk: false,
+    modes: ["api", "login"],
+    loginCommand: "start_bailian_login",
+    loginTarget: "form.bailianConsole",
     inference: undefined,
     inferenceHint: "copy.inferencePlanManual",
     planHint: "plan.personalHint",
     url: { label: "form.apiUrl", placeholder: "https://bailian.console.aliyun.com/cn-beijing?tab=plan#/efm/subscription/overview", hint: "plan.configOnlyHint" },
     api: { label: "form.apiKey", placeholder: "form.apiKeyPlaceholder", hint: "plan.configOnlyHint" },
+    login: {
+      label: "form.bailianLoginLabel",
+      placeholder: "form.bailianLoginPlaceholder",
+      hint: "form.bailianLoginHint",
+    },
     console: "https://bailian.console.aliyun.com/cn-beijing?tab=plan#/efm/subscription/overview",
   },
   codingPlan: {
@@ -604,6 +615,7 @@ export const MODE_INFO: Record<string, Partial<Record<AccessModeKey, ModeInfo>>>
   },
   bailian: {
     api: { label: "mode.bailian.api.label", desc: "mode.bailian.api.desc", gets: "mode.bailian.api.gets" },
+    login: { label: "mode.bailian.login.label", desc: "mode.bailian.login.desc", gets: "mode.bailian.login.gets" },
   },
   deepseek: {
     api: { label: "mode.api.label", desc: "mode.api.desc", gets: "mode.api.gets" },

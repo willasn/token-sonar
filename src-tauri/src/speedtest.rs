@@ -93,14 +93,22 @@ fn resolve_endpoint(raw: &str, model: &str, protocol: Protocol) -> String {
             if base.ends_with("/responses") {
                 return raw.to_string();
             }
-            let suffix = if has_path { "/responses" } else { "/v1/responses" };
+            let suffix = if has_path {
+                "/responses"
+            } else {
+                "/v1/responses"
+            };
             with_query(format!("{base}{suffix}"), query)
         }
         Protocol::Anthropic => {
             if base.ends_with("/messages") {
                 return raw.to_string();
             }
-            let suffix = if has_path { "/messages" } else { "/v1/messages" };
+            let suffix = if has_path {
+                "/messages"
+            } else {
+                "/v1/messages"
+            };
             with_query(format!("{base}{suffix}"), query)
         }
         Protocol::Gemini => {
@@ -310,7 +318,9 @@ pub async fn run(
     let total = started.elapsed();
 
     if text.is_empty() {
-        return Err(error_msg.unwrap_or_else(|| "模型未返回内容，请检查模型 ID 与接口地址".to_string()));
+        return Err(
+            error_msg.unwrap_or_else(|| "模型未返回内容，请检查模型 ID 与接口地址".to_string())
+        );
     }
 
     let ttft = first_at.unwrap_or(total);
@@ -352,7 +362,10 @@ fn delta_of(protocol: Protocol, v: &Value) -> (String, String) {
                 return (String::new(), String::new());
             };
             let answer = delta.get("content").map(text_of).unwrap_or_default();
-            let reasoning = delta.get("reasoning_content").map(text_of).unwrap_or_default();
+            let reasoning = delta
+                .get("reasoning_content")
+                .map(text_of)
+                .unwrap_or_default();
             (format!("{reasoning}{answer}"), answer)
         }
         Protocol::OpenAiResponses => {
@@ -385,11 +398,13 @@ fn delta_of(protocol: Protocol, v: &Value) -> (String, String) {
 
 /// 取 usage：`(输入 Token, 输出 Token)`，按协议区分字段位置。
 fn usage_of(protocol: Protocol, v: &Value) -> (Option<u64>, Option<u64>) {
-    let pick = |root: Option<&Value>, key: &str| {
-        root.and_then(|u| u.get(key)).and_then(Value::as_u64)
-    };
+    let pick =
+        |root: Option<&Value>, key: &str| root.and_then(|u| u.get(key)).and_then(Value::as_u64);
     match protocol {
-        Protocol::OpenAi => (pick(v.get("usage"), "prompt_tokens"), pick(v.get("usage"), "completion_tokens")),
+        Protocol::OpenAi => (
+            pick(v.get("usage"), "prompt_tokens"),
+            pick(v.get("usage"), "completion_tokens"),
+        ),
         Protocol::OpenAiResponses => {
             let usage = v
                 .get("usage")
@@ -398,8 +413,10 @@ fn usage_of(protocol: Protocol, v: &Value) -> (Option<u64>, Option<u64>) {
         }
         Protocol::Anthropic => {
             let message_usage = v.get("message").and_then(|m| m.get("usage"));
-            let input = pick(message_usage, "input_tokens").or_else(|| pick(v.get("usage"), "input_tokens"));
-            let output = pick(v.get("usage"), "output_tokens").or_else(|| pick(message_usage, "output_tokens"));
+            let input = pick(message_usage, "input_tokens")
+                .or_else(|| pick(v.get("usage"), "input_tokens"));
+            let output = pick(v.get("usage"), "output_tokens")
+                .or_else(|| pick(message_usage, "output_tokens"));
             (input, output)
         }
         Protocol::Gemini => (
@@ -434,7 +451,8 @@ fn full_of(protocol: Protocol, v: &Value) -> (String, Option<u64>, Option<u64>) 
                     .map(|items| {
                         let mut out = String::new();
                         for item in items {
-                            let Some(content) = item.get("content").and_then(Value::as_array) else {
+                            let Some(content) = item.get("content").and_then(Value::as_array)
+                            else {
                                 continue;
                             };
                             for c in content {
@@ -546,7 +564,7 @@ fn estimate_tokens(text: &str) -> u64 {
             || (0x3400..=0x4dbf).contains(&c)            // 中文扩展 A
             || (0x4e00..=0x9fff).contains(&c)            // 中文常用
             || (0xf900..=0xfaff).contains(&c)            // 中文兼容
-            || (0xac00..=0xd7af).contains(&c);           // 韩文
+            || (0xac00..=0xd7af).contains(&c); // 韩文
         if is_cjk {
             cjk += 1;
         } else {
@@ -596,9 +614,7 @@ mod tests {
                 let idx = seen.fetch_add(1, Ordering::SeqCst);
                 std::thread::spawn(move || {
                     let mut stream = conn;
-                    stream
-                        .set_read_timeout(Some(Duration::from_secs(3)))
-                        .ok();
+                    stream.set_read_timeout(Some(Duration::from_secs(3))).ok();
                     let req = read_request(&mut stream);
                     reqs.lock().unwrap().push(req.clone());
                     match handler(idx, &req) {
@@ -794,7 +810,10 @@ mod tests {
             .await
             .expect_err("401 应返回错误");
         assert!(err.contains("401"), "错误信息应包含状态码: {err}");
-        assert!(err.contains("invalid key"), "错误信息应包含服务端原因: {err}");
+        assert!(
+            err.contains("invalid key"),
+            "错误信息应包含服务端原因: {err}"
+        );
     }
 
     #[tokio::test]
@@ -865,7 +884,10 @@ mod tests {
         assert_eq!(r.output_tokens, 6);
 
         let req = requests.lock().unwrap();
-        assert!(req[0].contains("x-goog-api-key"), "应使用 x-goog-api-key 鉴权");
+        assert!(
+            req[0].contains("x-goog-api-key"),
+            "应使用 x-goog-api-key 鉴权"
+        );
         assert!(req[0].contains("\"contents\""));
         assert!(req[0].contains("maxOutputTokens"));
     }
@@ -915,9 +937,16 @@ mod tests {
             ],
         });
 
-        let r = run(&url, "sk-test", "gpt-demo", "hi", 128, Protocol::OpenAiResponses)
-            .await
-            .expect("Responses 流式响应应成功");
+        let r = run(
+            &url,
+            "sk-test",
+            "gpt-demo",
+            "hi",
+            128,
+            Protocol::OpenAiResponses,
+        )
+        .await
+        .expect("Responses 流式响应应成功");
 
         assert!(r.streamed);
         assert_eq!(r.preview, "你好世界");
@@ -927,7 +956,10 @@ mod tests {
         assert!(!r.estimated_tokens);
 
         let req = requests.lock().unwrap();
-        assert!(req[0].contains("\"input\":\"hi\""), "Responses 应用 input 字段");
+        assert!(
+            req[0].contains("\"input\":\"hi\""),
+            "Responses 应用 input 字段"
+        );
         assert!(req[0].contains("max_output_tokens"));
         assert!(req[0].contains("\"stream\":true"));
         assert!(req[0].contains("Bearer sk-test"));
@@ -947,9 +979,16 @@ mod tests {
         .to_string();
         let (url, _) = mock_server(move |_, _| Reply::Json(200, body.clone()));
 
-        let r = run(&url, "sk-test", "gpt-demo", "hi", 64, Protocol::OpenAiResponses)
-            .await
-            .expect("Responses 整体 JSON 应能解析");
+        let r = run(
+            &url,
+            "sk-test",
+            "gpt-demo",
+            "hi",
+            64,
+            Protocol::OpenAiResponses,
+        )
+        .await
+        .expect("Responses 整体 JSON 应能解析");
 
         assert!(!r.streamed);
         assert_eq!(r.preview, "你好，世界");
@@ -965,7 +1004,11 @@ mod tests {
             "https://api.deepseek.com/v1/chat/completions"
         );
         assert_eq!(
-            resolve_endpoint("https://open.bigmodel.cn/api/paas/v4", "m", Protocol::OpenAi),
+            resolve_endpoint(
+                "https://open.bigmodel.cn/api/paas/v4",
+                "m",
+                Protocol::OpenAi
+            ),
             "https://open.bigmodel.cn/api/paas/v4/chat/completions"
         );
         assert_eq!(
@@ -974,7 +1017,11 @@ mod tests {
         );
         // 完整端点原样使用
         assert_eq!(
-            resolve_endpoint("https://host/custom/chat/completions", "m", Protocol::OpenAi),
+            resolve_endpoint(
+                "https://host/custom/chat/completions",
+                "m",
+                Protocol::OpenAi
+            ),
             "https://host/custom/chat/completions"
         );
         assert_eq!(
@@ -982,7 +1029,11 @@ mod tests {
             "https://api.anthropic.com/v1/messages"
         );
         assert_eq!(
-            resolve_endpoint("https://api.anthropic.com/v1", "claude", Protocol::Anthropic),
+            resolve_endpoint(
+                "https://api.anthropic.com/v1",
+                "claude",
+                Protocol::Anthropic
+            ),
             "https://api.anthropic.com/v1/messages"
         );
     }
@@ -1008,8 +1059,14 @@ mod tests {
     fn parses_protocol_names() {
         assert_eq!(Protocol::parse("").unwrap(), Protocol::OpenAi);
         assert_eq!(Protocol::parse("OpenAI").unwrap(), Protocol::OpenAi);
-        assert_eq!(Protocol::parse("responses").unwrap(), Protocol::OpenAiResponses);
-        assert_eq!(Protocol::parse("openai-responses").unwrap(), Protocol::OpenAiResponses);
+        assert_eq!(
+            Protocol::parse("responses").unwrap(),
+            Protocol::OpenAiResponses
+        );
+        assert_eq!(
+            Protocol::parse("openai-responses").unwrap(),
+            Protocol::OpenAiResponses
+        );
         assert_eq!(Protocol::parse("anthropic").unwrap(), Protocol::Anthropic);
         assert_eq!(Protocol::parse(" gemini ").unwrap(), Protocol::Gemini);
         assert!(Protocol::parse("grpc").is_err());

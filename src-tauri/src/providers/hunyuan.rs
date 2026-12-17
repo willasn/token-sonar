@@ -449,8 +449,8 @@ pub async fn probe(cfg: &ProviderConfig, http: &Http) -> Result<String, String> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Timelike;
     use crate::models::ProviderKind;
+    use chrono::Timelike;
 
     fn snapshot() -> UsageSnapshot {
         let cfg: ProviderConfig =

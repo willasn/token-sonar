@@ -816,6 +816,9 @@ table.data .key-cell {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 62%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   font-size: 12px;
   line-height: 1.5;
   color: var(--text-mute);
@@ -991,6 +994,10 @@ table.data .key-cell {
 .copy-actions .btn {
   flex: none;
   height: 32px;
+}
+
+.modal-foot-desc {
+  color: var(--text-mute);
 }
 
 /* ------------------------------ 应用更新弹窗 ---------------------------- */

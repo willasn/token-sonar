@@ -41,6 +41,7 @@
     "allow-auto-update-check",
     "allow-auto-update-install",
     "allow-start-deepseek-login",
+    "allow-start-bailian-login",
     "allow-get-mcp-status",
     "allow-apply-mcp-config"
   ]

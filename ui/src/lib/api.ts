@@ -99,7 +99,7 @@ export const api = {
   syncToRepo: (providers: ProviderConfig[], includeCredentials: boolean) =>
     invoke<SyncResult>("sync_to_repo", { providers, includeCredentials }),
 
-  startLogin: (command: "start_deepseek_login") => invoke<string>(command),
+  startLogin: (command: "start_deepseek_login" | "start_bailian_login") => invoke<string>(command),
   deepseekLoginToken: () => invoke<string | null>("deepseek_login_token"),
 
   /* ---------------------------- 大模型测速 ---------------------------- */
