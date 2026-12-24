@@ -537,6 +537,114 @@ pub async fn verify_login_token(http: &Http, token: &str) -> Result<(), String> 
     console::verify_token(http, token).await
 }
 
+const CLI_TOKEN_HOST: &str = "modelstudio.cn-beijing.aliyuncs.com";
+const CLI_TOKEN_PATH: &str = "/modelstudio/cli/generateAccessToken";
+
+fn cli_token_error_code(value: &Value) -> String {
+    value
+        .get("Code")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| {
+            !s.is_empty()
+                && s.len() <= 80
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+        })
+        .unwrap_or("")
+        .to_string()
+}
+
+fn parse_cli_token_response(status: u16, value: &Value) -> Result<String, String> {
+    let ok = (200..300).contains(&status)
+        && value.get("Success").and_then(Value::as_bool) != Some(false);
+    if ok {
+        let token = value
+            .get("cliAccessToken")
+            .and_then(Value::as_str)
+            .or_else(|| {
+                value
+                    .get("Data")
+                    .and_then(|d| d.get("cliAccessToken"))
+                    .and_then(Value::as_str)
+            })
+            .map(str::trim)
+            .filter(|s| {
+                !s.is_empty() && s.len() <= 8192 && s.bytes().all(|b| b.is_ascii_graphic())
+            });
+        return token
+            .map(str::to_string)
+            .ok_or_else(|| "百炼控制台令牌响应缺少有效 cliAccessToken，请稍后重试".to_string());
+    }
+    let code = cli_token_error_code(value);
+    let lower = code.to_ascii_lowercase();
+    if lower.contains("nopermission")
+        || lower.contains("forbidden")
+        || lower.contains("notauthorized")
+        || lower.contains("accessdenied")
+    {
+        return Err("当前 AK/SK 无权换取百炼控制台令牌：RAM 子账号需自定义策略允许 modelstudio:GenerateCLIAccessToken、系统策略 AliyunTokenPlanReadOnlyAccess，并加入百炼业务空间或授予管理员/订阅套餐权限；主账号 AK/SK 无需额外授权".into());
+    }
+    if lower.contains("invalidaccesskeyid")
+        || lower.contains("invalidaccesskeysecret")
+        || lower.contains("signaturedoesnotmatch")
+    {
+        return Err("阿里云 AccessKey 无效或签名不匹配，请检查 AK/SK 与系统时间".into());
+    }
+    if lower.contains("throttling") {
+        return Err("阿里云接口限流，请稍后重试".into());
+    }
+    if code.is_empty() {
+        Err(format!(
+            "AK/SK 换取百炼控制台令牌失败（HTTP {status}），请检查凭证、权限及网络后重试"
+        ))
+    } else {
+        Err(format!(
+            "AK/SK 换取百炼控制台令牌失败（HTTP {status} / {code}）"
+        ))
+    }
+}
+
+/// 用阿里云 AK/SK 调 `GenerateCLIAccessToken` 换取临时百炼控制台令牌（官方 CLI 同款通道）。
+/// 每次查询现换现用，不落盘、不依赖浏览器会话，多账号互不影响。
+pub(super) async fn generate_cli_access_token(
+    http: &Http,
+    ak: &str,
+    sk: &str,
+) -> Result<String, String> {
+    let mut headers = BTreeMap::from([
+        ("content-type".into(), "application/json".into()),
+        ("host".into(), CLI_TOKEN_HOST.into()),
+        ("x-acs-action".into(), "GenerateCLIAccessToken".into()),
+        ("x-acs-content-sha256".into(), hex(&Sha256::digest(b""))),
+        (
+            "x-acs-date".into(),
+            Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string(),
+        ),
+        (
+            "x-acs-signature-nonce".into(),
+            format!(
+                "{}-{}",
+                Utc::now().timestamp_nanos_opt().unwrap_or_default(),
+                NONCE.fetch_add(1, Ordering::Relaxed)
+            ),
+        ),
+        ("x-acs-version".into(), "2026-02-10".into()),
+    ]);
+    let auth = sign_request(ak, sk, "POST", CLI_TOKEN_PATH, "", &headers);
+    headers.insert("authorization".into(), auth);
+    let extra = headers
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect::<Vec<_>>();
+    let url = format!("https://{CLI_TOKEN_HOST}{CLI_TOKEN_PATH}");
+    let (status, value) = http
+        .request_json(Method::POST, &url, None, &extra)
+        .await
+        .map_err(|_| "AK/SK 换取百炼控制台令牌失败：网络请求异常或响应不是合法 JSON".to_string())?;
+    parse_cli_token_response(status, &value)
+}
+
 async fn plan_call(
     http: &Http,
     ak: &str,
@@ -1261,6 +1369,8 @@ mod tests {
         let mut cfg = config();
         cfg.plan_type = Some(ProviderPlan::TokenPlanPersonal);
         cfg.access_mode = Some(AccessMode::Login);
+        cfg.access_key_id = None;
+        cfg.access_key_secret = None;
         let snap = fetch(&cfg, &http).await;
         assert!(!snap.ok);
         let err = snap.error.as_deref().unwrap();
@@ -1349,6 +1459,36 @@ mod tests {
             .iter()
             .any(|m| m.value == "当月无百炼已出账记录"));
         assert!(snap.tokens_total.is_none());
+    }
+
+    #[test]
+    fn cli_access_token_response_parses_and_maps_permission_errors() {
+        let top = json!({"Success": true, "cliAccessToken": "tok-abc"});
+        assert_eq!(parse_cli_token_response(200, &top).unwrap(), "tok-abc");
+        let nested = json!({"Data": {"cliAccessToken": "tok-nested"}});
+        assert_eq!(
+            parse_cli_token_response(200, &nested).unwrap(),
+            "tok-nested"
+        );
+        let missing = parse_cli_token_response(200, &json!({"Success": true})).unwrap_err();
+        assert!(missing.contains("cliAccessToken"));
+
+        let denied = parse_cli_token_response(
+            403,
+            &json!({"Code": "NoPermission", "Message": "private-response-demo"}),
+        )
+        .unwrap_err();
+        assert!(denied.contains("modelstudio:GenerateCLIAccessToken"));
+        assert!(denied.contains("AliyunTokenPlanReadOnlyAccess"));
+        assert!(!denied.contains("private-response-demo"));
+
+        let bad_key = parse_cli_token_response(403, &json!({"Code": "InvalidAccessKeyId.NotFound"}))
+            .unwrap_err();
+        assert!(bad_key.contains("AccessKey 无效"));
+
+        let unknown = parse_cli_token_response(400, &json!({"Code": "Bad<code>"})).unwrap_err();
+        assert!(unknown.contains("HTTP 400"), "{unknown}");
+        assert!(!unknown.contains("Bad<code>"));
     }
 
     #[test]

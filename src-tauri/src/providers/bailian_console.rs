@@ -1,9 +1,12 @@
 //! 百炼 Token Plan 个人版：使用百炼控制台登录凭证读取用量百分比。
 //!
-//! 默认浏览器登录回调会返回控制台访问令牌（`access_token`），以 Bearer 走
-//! `bailian-cs.console.aliyun.com/cli/api.json` 网关；同时兼容手动粘贴的
-//! 控制台 Cookie（含 `login_aliyunid_ticket` 等），Cookie 会先读取控制台页面里的
-//! `SEC_TOKEN`，再走 `bailian-cs.console.aliyun.com/data/api.json` 网关。
+//! 凭证来源三类：
+//! - 默认浏览器登录回调返回的控制台访问令牌（`access_token`），以 Bearer 走
+//!   `bailian-cs.console.aliyun.com/cli/api.json` 网关；临时票据、与浏览器会话绑定；
+//! - 手动粘贴的控制台 Cookie（含 `login_aliyunid_ticket` 等），先读取控制台页面里的
+//!   `SEC_TOKEN` 再走 `data/api.json` 网关；
+//! - 阿里云 AK/SK：现调官方 `GenerateCLIAccessToken` 换取临时控制台令牌再走 `/cli/api.json`，
+//!   不落盘、不依赖浏览器会话，多账号互不影响（RAM 子账号需相应只读权限）。
 //!
 //! 网关返回 `DataV2.data.data` 中的 `per5HourPercentage` / `per1WeekPercentage` /
 //! `per1MonthPercentage` 及对应重置时间（毫秒）。数值是 0~1 的比例，展示时换算为百分比；
@@ -25,6 +28,7 @@ const LOGIN_INFO_API: &str = "zeldaEasy.cornerstone-portal.cs-console.loginInfo"
 enum Credential {
     Cookie(String),
     Bearer(String),
+    AccessKey { ak: String, sk: String },
 }
 
 fn parse_credential(owned: &str) -> Result<Credential, String> {
@@ -67,10 +71,33 @@ fn parse_credential(owned: &str) -> Result<Credential, String> {
     }
 }
 
+fn config_access_key(cfg: &ProviderConfig) -> Result<Option<(String, String)>, String> {
+    let ak = cfg.access_key_id.as_deref().unwrap_or("").trim();
+    let sk = cfg.access_key_secret.as_deref().unwrap_or("").trim();
+    if ak.is_empty() && sk.is_empty() {
+        return Ok(None);
+    }
+    if ak.is_empty() || sk.is_empty() {
+        return Err("请同时填写阿里云 AccessKey ID 和 AccessKey Secret，或清空两者后使用登录获取".into());
+    }
+    if ak.len() > 128
+        || !ak.bytes().all(|c| c.is_ascii_alphanumeric())
+        || sk.len() > 256
+        || sk.bytes().any(|c| !c.is_ascii() || c.is_ascii_control())
+    {
+        return Err("阿里云 AccessKey 凭证格式无效".into());
+    }
+    Ok(Some((ak.to_string(), sk.to_string())))
+}
+
 fn credential(cfg: &ProviderConfig) -> Result<Credential, String> {
-    let owned = cfg
-        .session()
-        .ok_or_else(|| "请点击「登录获取」完成阿里云登录以获取百炼控制台凭证".to_string())?;
+    if let Some((ak, sk)) = config_access_key(cfg)? {
+        return Ok(Credential::AccessKey { ak, sk });
+    }
+    let owned = cfg.session().ok_or_else(|| {
+        "请点击「登录获取」完成阿里云登录，或填写阿里云 AccessKey ID / Secret 自动换取百炼控制台令牌"
+            .to_string()
+    })?;
     parse_credential(&owned)
 }
 
@@ -319,6 +346,25 @@ fn decode_envelope(status: u16, value: Value) -> Result<Value, String> {
         .ok_or_else(|| "百炼控制台响应缺少用量数据".to_string())
 }
 
+async fn query_bearer(http: &Http, token: &str, api: &str) -> Result<Value, String> {
+    let params = params_payload(api);
+    let extra = [
+        ("origin", CONSOLE_ORIGIN),
+        ("referer", CONSOLE_PAGE),
+        ("accept", "application/json"),
+    ];
+    let url = format!(
+        "{CONSOLE_GATEWAY}/cli/api.json?action=BroadScopeAspnGateway&product=sfm_bailian&api={}",
+        super::encode(api)
+    );
+    let form = [("params", params.as_str()), ("region", "cn-beijing")];
+    let (status, value) = http
+        .post_form_h(&url, &form, Some(token), None, &extra)
+        .await
+        .map_err(|_| "百炼控制台网关请求失败或响应不是合法 JSON".to_string())?;
+    decode_envelope(status, value)
+}
+
 async fn query_api(
     http: &Http,
     cred: &Credential,
@@ -330,7 +376,7 @@ async fn query_api(
         ("referer", CONSOLE_PAGE),
         ("accept", "application/json"),
     ];
-    let (status, value) = match cred {
+    match cred {
         Credential::Cookie(cookie) => {
             let (status, html) = http
                 .get_text_h(CONSOLE_PAGE, None, Some(cookie), &[])
@@ -353,22 +399,24 @@ async fn query_api(
                 ("sec_token", sec_token.as_str()),
                 ("params", params.as_str()),
             ];
-            http.post_form_h(&url, &form, None, Some(cookie), &extra)
+            let (status, value) = http
+                .post_form_h(&url, &form, None, Some(cookie), &extra)
                 .await
-                .map_err(|_| "百炼控制台网关请求失败或响应不是合法 JSON".to_string())?
+                .map_err(|_| "百炼控制台网关请求失败或响应不是合法 JSON".to_string())?;
+            decode_envelope(status, value)
         }
-        Credential::Bearer(token) => {
-            let url = format!(
-                "{CONSOLE_GATEWAY}/cli/api.json?action=BroadScopeAspnGateway&product=sfm_bailian&api={}",
-                super::encode(api)
-            );
-            let form = [("params", params.as_str()), ("region", "cn-beijing")];
-            http.post_form_h(&url, &form, Some(token), None, &extra)
-                .await
-                .map_err(|_| "百炼控制台网关请求失败或响应不是合法 JSON".to_string())?
+        Credential::Bearer(token) => query_bearer(http, token, api).await,
+        Credential::AccessKey { ak, sk } => {
+            let token = super::generate_cli_access_token(http, ak, sk).await?;
+            query_bearer(http, &token, api).await.map_err(|e| {
+                if e.starts_with("百炼控制台登录凭证无效或已过期") {
+                    "AK/SK 已换取控制台令牌，但百炼网关仍判定未登录；请确认 AK/SK 对应的阿里云账号并检查 RAM 权限后重试".to_string()
+                } else {
+                    e
+                }
+            })
         }
-    };
-    decode_envelope(status, value)
+    }
 }
 
 async fn query_credential(http: &Http, cred: &Credential) -> Result<Value, String> {
@@ -679,6 +727,38 @@ mod tests {
                 .await
                 .is_err()
         );
+    }
+
+    #[test]
+    fn access_key_pair_takes_precedence_over_console_tokens() {
+        let mut c = cfg(
+            Some("eyJlogin-token.payload.sig"),
+            Some(crate::models::AccessMode::Login),
+        );
+        c.access_key_id = Some("LTAIdemo".into());
+        c.access_key_secret = Some("demo-secret".into());
+        assert!(matches!(
+            credential(&c).unwrap(),
+            Credential::AccessKey { .. }
+        ));
+        c.access_key_secret = None;
+        assert!(credential(&c).err().is_some_and(|e| e.contains("同时填写")));
+        c.access_key_id = None;
+        assert!(matches!(credential(&c).unwrap(), Credential::Bearer(_)));
+        c.access_key_id = Some("bad key".into());
+        c.access_key_secret = Some("demo-secret".into());
+        assert!(credential(&c).err().is_some_and(|e| e.contains("格式无效")));
+    }
+
+    #[tokio::test]
+    async fn incomplete_access_key_pair_fails_without_network() {
+        let http = Http::new().unwrap();
+        let mut c = cfg(None, Some(crate::models::AccessMode::Login));
+        c.access_key_id = Some("LTAIdemo".into());
+        let snap = fetch(&c, &http).await;
+        assert!(!snap.ok);
+        assert!(snap.error.as_deref().unwrap().contains("同时填写"));
+        assert!(probe(&c, &http).await.is_err());
     }
 
     #[tokio::test]

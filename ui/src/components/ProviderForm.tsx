@@ -411,33 +411,54 @@ function ProviderFormBody({ model }: { model: FormModel }) {
 
           {/* 凭证字段：两种接入方式互斥，各自的凭证分开存，不互相覆盖 */}
           {mode === "login" ? (
-            <Field label={t(cred.label)} wide hint={t(cred.hint || "")}>
-              <div className="field-row">
-                <input
-                  className="input"
-                  type="password"
-                  value={d.sessionToken || ""}
-                  placeholder={t(cred.placeholder || "")}
-                  readOnly={info.loginCommand === "start_bailian_login"}
-                  onChange={(e) => setField({ sessionToken: e.target.value })}
-                />
-                {info.loginCommand ? (
-                  <button type="button" className="btn" disabled={loginBusy} onClick={runLogin}>
-                    {loginBusy ? (
-                      <>
-                        <span className="spinner" />
-                        {t("form.waitingLogin")}
-                      </>
-                    ) : (
-                      <>
-                        <Icon name="logout" />
-                        {t("form.signIn")}
-                      </>
-                    )}
-                  </button>
-                ) : null}
-              </div>
-            </Field>
+            <>
+              <Field label={t(cred.label)} wide hint={t(cred.hint || "")}>
+                <div className="field-row">
+                  <input
+                    className="input"
+                    type="password"
+                    value={d.sessionToken || ""}
+                    placeholder={t(cred.placeholder || "")}
+                    readOnly={info.loginCommand === "start_bailian_login"}
+                    onChange={(e) => setField({ sessionToken: e.target.value })}
+                  />
+                  {info.loginCommand ? (
+                    <button type="button" className="btn" disabled={loginBusy} onClick={runLogin}>
+                      {loginBusy ? (
+                        <>
+                          <span className="spinner" />
+                          {t("form.waitingLogin")}
+                        </>
+                      ) : (
+                        <>
+                          <Icon name="logout" />
+                          {t("form.signIn")}
+                        </>
+                      )}
+                    </button>
+                  ) : null}
+                </div>
+              </Field>
+              {info.loginCommand === "start_bailian_login" ? (
+                <Field label={t("form.bailianAkLabel")} wide hint={t("form.bailianConsoleAkHint")}>
+                  <div className="field-row">
+                    <input
+                      className="input"
+                      value={d.accessKeyId || ""}
+                      placeholder="LTAIxxxxxxxxxxxxxxxx"
+                      onChange={(e) => setField({ accessKeyId: e.target.value })}
+                    />
+                    <input
+                      className="input"
+                      type="password"
+                      value={d.accessKeySecret || ""}
+                      placeholder={t("form.accessKeySecretPlaceholder")}
+                      onChange={(e) => setField({ accessKeySecret: e.target.value })}
+                    />
+                  </div>
+                </Field>
+              ) : null}
+            </>
           ) : cliOnly ? null : info.akSk ? (
             // 云厂商：Access Key ID + Secret Key 双字段，签名鉴权（不是单个 API Key）
             <>
@@ -603,10 +624,17 @@ export function ProviderFormModal(props: {
             // 两种接入方式互斥，只校验当前选中的那一种的凭证
             const pInfo = providerInfo(d);
             if (d.accessMode === "login") {
-              if (!String(d.sessionToken || "").trim()) {
+              const bailianAk = pInfo.loginCommand === "start_bailian_login";
+              const ak = String(d.accessKeyId || "").trim();
+              const sk = String(d.accessKeySecret || "").trim();
+              if (bailianAk && (ak || sk) && !(ak && sk)) {
+                toast(t("form.needAkPair"), "error");
+                return;
+              }
+              if (!String(d.sessionToken || "").trim() && !(bailianAk && ak && sk)) {
                 toast(
-                  t("form.needLogin", {
-                    v: t(kindInfo(d.kind).loginTarget || "form.site"),
+                  t(bailianAk ? "form.needBailianLogin" : "form.needLogin", {
+                    v: t(pInfo.loginTarget || "form.site"),
                   }),
                   "error"
                 );
